@@ -35,15 +35,15 @@ class TestFoundation(PackingCase):
     def test_T08_ineligible_delivery(self):
         self.picking.picking_type_id = self.warehouse.in_type_id
         with self.assertRaises(ValidationError), self.cr.savepoint():
-            self.session()
+            self.new_session()
 
     def test_T09_current_unique(self):
-        self.session()
+        self.new_session()
         with self.assertRaises(IntegrityError), self.cr.savepoint():
-            self.session()
+            self.new_session()
 
     def test_session_snapshot(self):
-        session = self.session()
+        session = self.new_session()
         self.assertEqual(session.operator_id, self.operator)
         self.assertFalse(session.delivery_changed)
         self.move.product_uom_qty = 3
@@ -68,7 +68,7 @@ class TestFoundation(PackingCase):
 
     def test_T19_invalid_quantities(self):
         from ..models.foundation import Audit
-        session = self.session()
+        session = self.new_session()
         for verified in (-1, 3):
             with self.assertRaises(AccessError):
                 self.env['gt.packing.line'].with_user(self.operator).create({'session_id':session.id,'verified_qty':verified})

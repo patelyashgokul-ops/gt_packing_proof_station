@@ -1,37 +1,53 @@
-# Packing Proof Station — Phase 1 foundation
+# Packing Proof Station
 
-Publisher: Golok Technology. Odoo 20 Community. Technical name: gt_packing_proof_station.
-Price USD 129; OPL-1. This foundation does not block delivery completion or provide an operational packing station.
+Golok Technology | gt_packing_proof_station | Odoo 20 Community | USD 129 | OPL-1
 
-## Dependencies and verified installation
-The inspected local source is C:/PycharmProjects/odoo20/odoo-20.0, release 20.0 final.
-stock supplies deliveries, moves, lots and stock.package. sale_stock preserves the sales shipment integration surface; delivery supplies carrier integration; mail and web support the standard backend. All are Community modules; no Enterprise module is declared. LGPL dependencies remain separately licensed. No vendor source was changed.
-Manifest category Inventory/Inventory follows the requested specification; installed stock uses Supply Chain/Inventory. live_test_url is the supported manifest demo link; its mailto URL identifies the module and requests the specified demo subject. Client email-handler behavior is external to Odoo.
+Shipment-linked verification and evidence foundation for preventing warehouse packing errors. Phase 1 provides configuration, secured data models and audit inspection. It does not block stock completion or provide a working barcode/camera/approval station.
+
+## Verified dependencies and APIs
+
+The local source at C:/PycharmProjects/odoo20/odoo-20.0 identifies itself as 20.0 final. Direct dependencies are stock, sale_stock, delivery, stock_delivery, mail and web. stock owns inventory; sale_stock supplies sales/shipment integration; delivery owns carriers; stock_delivery is the Odoo 20 split integration supplying picking carrier_id and carrier_tracking_ref; mail and web supply the standard backend and attachment surfaces. These are Community modules with LGPL-compatible dependency licensing; no Enterprise source is required or modified. OPL-1 applies to this addon, not its dependencies.
+
+Odoo 20 uses stock.package, move/detail uom_id and quantity, and move product_uom_qty for demand. Product tracking is False, lot or serial. UoMs use a relative_uom_id hierarchy rather than category_id. Native _compute_quantity is used, with HALF-UP rounding; unrelated unit roots are rejected explicitly. Product weight can be pounds: the native product weight-UoM getter and conversion normalize snapshots to kg, while missing weight returns None.
+
+Security is defined through Odoo 20 ir.access(operation, domain, group_id), replacing the older separate ACL/rule models. Group-less restrictions apply globally. The manifest retains the requested Inventory/Inventory category; installed stock uses Supply Chain/Inventory. Supported live_test_url metadata opens the requested demo email with module identification; a configured client mail handler is required.
 
 ## Relationships and lifecycle
-Station and policy belong to a company and outgoing operation. Session belongs to one delivery and station; each revision references its predecessor. Partial unique PostgreSQL indexes prevent multiple current sessions and multiple active policies. Session references are company-unique UUID references. Creation locks the delivery row and derives actor, timestamp, company, policy and snapshots on the server.
-Sessions start in draft. Later lifecycle states are reserved: packing, review, verified, completed, cancelled, superseded. No transitions are available in Phase 1. Audit writes and deletion are denied, including for completed and superseded records. No context bypass exists.
-Requirement lines represent demand; separate allocations divide one requirement among parcels. Summaries count lines, never add unlike units. Product barcode snapshots are variant-level. Odoo 20 move and detail units use uom_id; native UoM conversion is _compute_quantity. This installed version has a relative UoM hierarchy rather than category_id. Tracking is False, lot or serial; false is represented as none in the historical snapshot. Conversion/allocation workflows remain prerequisites, not operational claims.
+
+Company -> stations and outgoing policies -> delivery session revisions -> logical parcels, requirement lines, scan events, exceptions and private photo evidence. Separate allocations distribute one requirement among parcels. Verified quantities derive from allocations. Summaries count requirement lines, never add unlike units.
+
+Session creation locks its delivery and derives reference, company, actor, timestamp, revision and policy/delivery snapshots. Unique database constraints protect references and revisions; partial unique indexes protect current sessions and active policies. A current session includes completed sessions; cancelled and superseded revisions remain historical. Snapshots use canonical JSON SHA-256 fingerprints and record demand, actual detail quantities, units, lots, packages, operation, recipient and carrier tracking. Delivery changes are detected against the stored snapshot.
+
+Draft creation is the only exposed session operation. Later states are reserved: packing, review, verified, completed, cancelled, superseded. Direct audit writes and deletions are denied in every state, including for managers. There are no placeholder verification, completion, correction or approval actions. Trusted test fixtures deliberately bypass those public guards to exercise model constraints and historical protection; production provides no such bypass or context flag.
 
 ## Access strategy
-Operator implies internal user only, not stock privileges. Supervisor implies operator; manager implies supervisor. Manager can configure stations and policies; operators can read configuration and create assigned draft sessions at authorized stations. Audit children are read-only for every role. Successful scans and approvals cannot be created through ORM/RPC/import. No broad sudo is used.
-Odoo 20 uses ir.access records with operation and domain, replacing older ACL/rule models. Company restrictions have no group; role permissions are additive. Audit parent access domains preserve underlying delivery access, including additional stock restrictions. Supervisors review company-authorized records. No role grants stock rights.
 
-## Policy and weight contract
-No policy is active by default. Even an active policy only records configuration during Phase 1. Absolute tolerance is the configured kg; percentage tolerance is expected total kg multiplied by percent/100. Future comparison must round expected, actual and tolerance HALF-UP to 0.001 kg and accept absolute difference <= tolerance. Zero expected weight yields no percentage variance; unknown product weight must yield unknown status. No item, quantity or traceability override is permitted. Missing weight is distinct from measured zero. Weight verification calculations are not yet exposed.
+Packing Operator implies only internal user; Supervisor implies Operator; Manager implies Supervisor. No packing role grants stock privileges. Operators read authorized stations and assigned audit records; supervisors review company-authorized sessions; managers configure stations and policies. All audit parents remain subject to native stock access, including extra delivery restrictions. Company restrictions apply to every persistent custom model. Model guards also protect ORM, import and RPC boundaries; hidden menus are not relied upon.
 
-## Evidence storage
-Evidence reserves exclusively owned private ir.attachment storage (res_model gt.packing.evidence, res_id evidence ID, same company). Public attachments and tokens are forbidden. All direct attachment mutation/creation targeting this model is blocked. Capture/upload services are intentionally unavailable until Phase 3. JPEG, PNG, WebP, maximum 10 MiB; Phase 3 must decode content, validate signatures and pixel limits, hash actual bytes with SHA-256, and create attachment and evidence atomically under explicit authorization. Checksums are integrity aids, not legal tamper-proof storage. Shipping labels must never have public URLs.
+No policy is active by default. Active configuration does not enforce delivery protection in Phase 1; configuration forms state this explicitly. Item identity, quantity and lot/serial failures have no approval override. All exception approvals remain unavailable until a later controlled workflow.
 
-## Phase 4 integration plan
-Verified extension points in stock/models/stock_picking.py: button_validate, _action_done, _create_backorder_picking and _create_backorder; stock.move._action_done handles inventory completion. No hooks are overridden now. Enforce at the final picking completion boundary, also covering wizard/backorder paths, after re-reading locked actual move lines. Compare product, normalized quantity, lot/serial, source and destination package, and canceled moves with an approved snapshot before inventory updates. Lock and validate the same records transactionally; unrelated pickings remain untouched. Backorders receive separate sessions. Snapshot facts currently include demand, actual quantities, units, lots and package identities. Future invalidation must additionally cover policy facts, carrier tracking and exception fingerprints. No generic bypass context flag is permitted.
+## Weight and evidence contracts
 
-## Tests
-Use only a disposable database. Example from the Odoo source directory:
+Absolute tolerance is configured kg; percentage tolerance is expected total kg * percent / 100. Tolerance uses HALF-UP rounding to 0.001 kg. A later weight workflow must round expected and actual to the same precision and accept absolute difference <= tolerance. Zero expected weight has no percentage variance. Unknown product weight must yield unknown status, not zero. actual_weight_recorded distinguishes absent measurements from recorded zero.
+
+Photo evidence reserves exclusively owned ir.attachment storage: same company, res_model gt.packing.evidence, res_id equal to the evidence record. Public attachments and access tokens are forbidden. Direct creation/reassignment/mutation/deletion of these attachments is blocked. Existing evidence validates actual SHA-256 content, byte size, filename, MIME type and private ownership. JPEG, PNG and WebP only, up to 10 MiB and 25 million pixels; Pillow checks the image structure. Authorized download uses native Odoo attachment/parent authorization. These integrity controls are not legal-grade tamper-proof storage.
+
+The complete atomic capture/upload service is intentionally deferred to Phase 3. It must validate caller and parents before any narrowly elevated storage operation, derive actor/time/checksum on the server and avoid leaving unowned attachments. No public/customer evidence portal exists.
+
+## Delivery enforcement plan for Phase 4
+
+Verified stock hooks are picking.button_validate, picking._action_done, _create_backorder_picking, _create_backorder, and move._action_done. None is overridden now. Final enforcement belongs at the picking completion boundary, covering direct calls and wizard/backorder paths. Lock and re-read actual stock move lines immediately before inventory changes; compare product, normalized quantity, lot/serial, source/destination package and cancelled moves with the verified snapshot. Check policy and exception fingerprints against the session's captured facts; invalidate stale approvals when any relevant fact changes. Stock remains the only inventory ledger. Backorders receive separate sessions; unrelated pickings and valuation remain untouched.
+
+## Development and tests
+
+From the Odoo source directory, using only a new disposable database:
 
     ../.venv/Scripts/python.exe odoo-bin -c odoo.conf -d gt_pps_disposable -i gt_packing_proof_station --without-demo=all --test-enable --test-tags=/gt_packing_proof_station --stop-after-init
 
-For upgrades replace -i with -u on the same disposable database. Local evidence and scripts are under .test/. Python/XML validation: run .test/validate.py from the addon directory with the project virtual environment. Never use a customer database.
+Use -u instead of -i to test upgrades. The installed test framework discovers foundation, security, multi-company, integrity and HTTP tests. Shared fixtures include two companies/warehouses, all roles, an unauthorized user, standard/variant/lot/serial products, known/missing weights and outgoing deliveries.
 
-## Limitations and next steps
-Phase 1 is incomplete until all T01–T28 requirements have substantial executable coverage, including independent committed concurrency fixtures, populated upgrade preservation, child integrity and evidence protections, actual import/RPC boundaries and ordinary delivery completion regression. Current child models are deliberately inaccessible for creation; future trusted services must lock requirements before allocating and derive verified totals from accepted events. No camera, scan, approval, PDF, dashboard, delivery enforcement or customer portal is implemented. Do not deploy this foundation as packing protection.
+Run .test/validate.py from the addon directory with the project virtual environment for Python syntax and XML parsing. .test/integration.py is explicitly restricted to the named disposable database gt_pps_phase1_20261204; it commits independent fixtures, tests concurrent ORM creation and saves hashes of all nine populated foundation tables and actual evidence bytes. After a module upgrade, run it with --verify. .test/index_check.py independently tests the current-session partial index using a distinct revision. Fixtures intentionally remain in the disposable database for inspection. Logs, traceability and the Phase 1 report are under .test/. Never run these utilities against customer data.
+
+## Phase 2 prerequisites and intentional limits
+
+Implement controlled scan/allocation services next: validate parent access, lock requirements before aggregate changes, derive actor/time, retain exact lot/serial identity and compensate accepted events append-only. Reuse the fixture and security tests. There is no interactive scan UI, scale integration, camera capture, exception approval, delivery blocking, marketplace connector, customer portal, PDF report, dashboard, video or AI recognition. No release ZIP or Apps Store description page is included. This foundation must not be represented as operational packing enforcement.

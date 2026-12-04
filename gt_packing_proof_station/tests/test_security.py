@@ -19,16 +19,16 @@ class TestSecurity(PackingCase):
 
     def test_T15_audit_forgery(self):
         with self.assertRaises(AccessError):
-            self.session().write({'operator_id':self.manager.id})
+            self.new_session().write({'operator_id':self.manager.id})
 
     def test_T16_unauthorized(self):
-        record = self.session()
+        record = self.new_session()
         with self.assertRaises(AccessError):
             record.with_user(self.stranger).read(['name'])
 
     def test_T21_state(self):
         with self.assertRaises(AccessError):
-            self.session().write({'state':'verified'})
+            self.new_session().write({'state':'verified'})
 
     def test_T22_attachment_protection(self):
         with self.assertRaises(AccessError):
@@ -36,7 +36,7 @@ class TestSecurity(PackingCase):
 
     def test_T27_deletion(self):
         with self.assertRaises(AccessError):
-            self.session().unlink()
+            self.new_session().unlink()
 
     def test_T28_no_stock_grant(self):
         self.assertFalse(self.stranger.has_group('stock.group_stock_user'))
@@ -48,7 +48,7 @@ class TestSecurity(PackingCase):
     def test_completed_evidence_immutable(self):
         from ..models.foundation import Audit
         from odoo import fields
-        session = self.session()
+        session = self.new_session()
         super(Audit, session.sudo()).write({'state':'completed','completed_at':fields.Datetime.now()})
         with self.assertRaises(AccessError):
             session.write({'notes':'replace history'})

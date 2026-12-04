@@ -28,7 +28,7 @@ class PackingCase(TransactionCase):
         cls.picking = cls.env['stock.picking'].create({'picking_type_id':cls.operation.id,'location_id':cls.warehouse.lot_stock_id.id,'location_dest_id':cls.env.ref('stock.stock_location_customers').id})
         cls.move = cls.env['stock.move'].create({'product_id':cls.products[0].id,'product_uom_qty':2,'uom_id':cls.products[0].uom_id.id,'picking_id':cls.picking.id,'location_id':cls.picking.location_id.id,'location_dest_id':cls.picking.location_dest_id.id})
 
-    def session(self):
+    def new_session(self):
         return self.env['gt.packing.session'].with_user(self.operator).create({'picking_id':self.picking.id,'station_id':self.station.id})
 
 

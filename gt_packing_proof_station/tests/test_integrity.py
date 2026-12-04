@@ -11,13 +11,13 @@ from ..models.foundation import Audit, Attachment
 @tagged('post_install','-at_install')
 class TestIntegrity(PackingCase):
     def test_T11_parcel_company(self):
-        session = self.session()
+        session = self.new_session()
         package = self.env['stock.package'].create({'name':'Other company package','company_id':self.company2.id})
         with self.assertRaises(ValidationError), self.cr.savepoint():
             super(Audit,self.env['gt.packing.parcel']).create({'session_id':session.id,'name':'Invalid','parcel_reference':'BAD','native_package_id':package.id})
 
     def test_T17_audit_isolation(self):
-        session = self.session()
+        session = self.new_session()
         parcel = self.parcel(session)
         evidence = self.evidence(session,parcel)
         self.operator.company_ids = [(4,self.company2.id)]
@@ -28,7 +28,7 @@ class TestIntegrity(PackingCase):
         self.assertFalse(session.with_user(self.supervisor).with_context(allowed_company_ids=[self.company2.id]).search([('id','=',session.id)]))
 
     def test_T18_attachment_read_and_download_authorization(self):
-        session = self.session()
+        session = self.new_session()
         evidence = self.evidence(session,self.parcel(session))
         for user in (self.stranger,self.supervisor):
             # Supervisor is authorized; internal stranger is not.
@@ -47,7 +47,7 @@ class TestIntegrity(PackingCase):
             evidence.write({'session_id':999999})
 
     def test_T20_revision_lineage(self):
-        session = self.session()
+        session = self.new_session()
         super(Audit,session.sudo()).write({'state':'superseded'})
         second = self.env['gt.packing.session'].with_user(self.operator).create({'picking_id':self.picking.id,'station_id':self.station.id,'previous_session_id':session.id})
         self.assertEqual(second.revision,2)
@@ -57,7 +57,7 @@ class TestIntegrity(PackingCase):
             super(Audit,self.env['gt.packing.session']).create({'name':'INVALID-REV','company_id':self.company.id,'picking_id':self.picking.id,'station_id':self.station.id,'operator_id':self.operator.id,'started_at':fields.Datetime.now(),'revision':4,'previous_session_id':session.id})
 
     def test_T22_completed_evidence(self):
-        session = self.session()
+        session = self.new_session()
         evidence = self.evidence(session,self.parcel(session))
         super(Audit,session.sudo()).write({'state':'completed'})
         for values in ({'raw':b'changed'},{'name':'changed'},{'res_id':0},{'public':True},{'access_token':'token'},{'res_model':'stock.picking'}):
@@ -71,7 +71,7 @@ class TestIntegrity(PackingCase):
         self.assertEqual(evidence.attachment_id.name,'label.png')
 
     def test_T26_parcel_nonfinite(self):
-        session = self.session()
+        session = self.new_session()
         for field in ('packaging_weight_kg','expected_product_weight_kg','expected_total_weight_kg','actual_weight_kg'):
             for value in (-1,float('nan'),float('inf'),float('-inf')):
                 with self.assertRaises(ValidationError), self.cr.savepoint():
@@ -81,7 +81,7 @@ class TestIntegrity(PackingCase):
         self.assertEqual(parcel.actual_weight_kg,0)
 
     def test_T27_child_history(self):
-        session = self.session()
+        session = self.new_session()
         parcel = self.parcel(session)
         evidence = self.evidence(session,parcel)
         for record in (parcel,evidence,evidence.attachment_id):
@@ -89,7 +89,7 @@ class TestIntegrity(PackingCase):
                 record.unlink()
 
     def test_rpc_and_import_boundaries(self):
-        session = self.session()
+        session = self.new_session()
         with self.assertRaises(AccessError):
             call_kw(session.with_user(self.operator),'write',[[session.id],{'state':'completed'}],{})
         with self.assertRaises(AccessError):
@@ -111,7 +111,7 @@ class TestIntegrity(PackingCase):
         return super(Audit,self.env['gt.packing.line']).create({'session_id':session.id,'stock_move_id':self.move.id,'product_id':self.move.product_id.id,'product_uom_id':self.move.uom_id.id,'expected_qty':2,'tracking_snapshot':'none'})
 
     def test_split_allocations_and_identity(self):
-        session = self.session()
+        session = self.new_session()
         line = self.requirement(session)
         parcels = [self.parcel(session,reference) for reference in ('A','B')]
         for parcel in parcels:
@@ -122,7 +122,7 @@ class TestIntegrity(PackingCase):
             super(Audit,self.env['gt.packing.allocation']).create({'session_id':session.id,'parcel_id':parcels[0].id,'packing_line_id':line.id,'quantity':1})
 
     def test_scan_idempotency_and_reversal(self):
-        session = self.session()
+        session = self.new_session()
         parcel = self.parcel(session)
         line = self.requirement(session)
         values = {'session_id':session.id,'parcel_id':parcel.id,'packing_line_id':line.id,'barcode':'PPS001','product_id':line.product_id.id,'quantity':1,'event_type':'scan','result':'accepted','operator_id':self.operator.id,'scanned_at':fields.Datetime.now(),'request_uuid':str(uuid.uuid4())}
@@ -140,13 +140,13 @@ class TestIntegrity(PackingCase):
             reverse.unlink()
 
     def test_evidence_checksum_validation(self):
-        session = self.session()
+        session = self.new_session()
         evidence = self.evidence(session,self.parcel(session))
         with self.assertRaises(ValidationError),self.cr.savepoint():
             super(Audit,evidence).write({'attachment_id':evidence.attachment_id.id,'content_checksum':'forged'})
 
     def test_no_generic_tracked_acceptance(self):
-        session = self.session()
+        session = self.new_session()
         parcel = self.parcel(session)
         with self.assertRaises(ValidationError),self.cr.savepoint():
             super(Audit,self.env['gt.packing.scan']).create({'session_id':session.id,'parcel_id':parcel.id,'barcode':self.products[2].barcode,'product_id':self.products[2].id,'quantity':1,'event_type':'scan','result':'accepted','operator_id':self.operator.id,'scanned_at':fields.Datetime.now(),'request_uuid':str(uuid.uuid4())})
@@ -162,7 +162,7 @@ class TestIntegrity(PackingCase):
         station = self.env['gt.packing.station'].create({'name':'Company 2','code':'OTHER','company_id':self.company2.id,'warehouse_id':self.warehouse2.id,'operation_type_ids':[(6,0,self.warehouse2.out_type_id.ids)],'authorized_user_ids':[(6,0,self.operator.ids)]})
         picking = self.env['stock.picking'].create({'company_id':self.company2.id,'picking_type_id':self.warehouse2.out_type_id.id,'location_id':self.warehouse2.lot_stock_id.id,'location_dest_id':self.env.ref('stock.stock_location_customers').id})
         other = self.env['gt.packing.session'].with_user(self.operator).with_context(allowed_company_ids=[self.company.id,self.company2.id]).create({'picking_id':picking.id,'station_id':station.id})
-        session = self.session()
+        session = self.new_session()
         parcel = self.parcel(other)
         line = self.requirement(session)
         with self.assertRaises(ValidationError),self.cr.savepoint():
@@ -174,7 +174,7 @@ class TestIntegrity(PackingCase):
             super(Audit,evidence).write({'session_id':other.id,'parcel_id':parcel.id})
 
     def test_inherited_stock_restriction(self):
-        session = self.session()
+        session = self.new_session()
         self.env['ir.access'].create({'name':'Test delivery restriction','model_id':self.env['ir.model']._get_id('stock.picking'),'operation':'r','domain':repr([('id','!=',self.picking.id)])})
         with self.assertRaises(AccessError):
             session.with_user(self.operator).read(['name'])
@@ -183,8 +183,8 @@ class TestIntegrity(PackingCase):
     def test_archived_station_and_unassigned_operator(self):
         self.station.active=False
         with self.assertRaises(ValidationError),self.cr.savepoint():
-            self.session()
+            self.new_session()
         self.station.active=True
         self.station.authorized_user_ids=[(6,0,self.manager.ids)]
         with self.assertRaises(AccessError):
-            self.session()
+            self.new_session()

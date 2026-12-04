@@ -5,7 +5,7 @@ from .common import PackingCase
 @tagged('post_install','-at_install')
 class TestHttpBoundaries(PackingCase, HttpCase):
     def test_rpc_rejects_forged_scan_and_state(self):
-        session = self.session()
+        session = self.new_session()
         self.authenticate(self.operator.login,self.operator.login)
         for model,method,args in [
             ('gt.packing.scan','create',[[{'result':'accepted','operator_id':self.manager.id}]]),
@@ -17,7 +17,7 @@ class TestHttpBoundaries(PackingCase, HttpCase):
             self.assertEqual(response.json()['error']['data']['name'],'odoo.exceptions.AccessError')
 
     def test_private_evidence_download(self):
-        session=self.session()
+        session=self.new_session()
         evidence=self.evidence(session,self.parcel(session))
         raw=bytes(evidence.attachment_id.raw)
         url='/web/content/%s?download=1' % evidence.attachment_id.id
