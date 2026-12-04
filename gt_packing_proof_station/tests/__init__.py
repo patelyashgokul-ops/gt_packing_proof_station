@@ -6,3 +6,5 @@ from . import test_tracking_verification, test_scan_corrections, test_packing_se
 # Committed concurrency suite runs separately via .test/concurrency.py.
 from . import test_business_demo
 from . import test_station_ui
+from . import test_weight_calculation, test_weight_tolerance, test_packing_evidence
+from . import test_attachment_security, test_exception_workflow, test_exception_approval, test_packing_readiness
