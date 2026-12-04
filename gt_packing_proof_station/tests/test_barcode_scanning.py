@@ -48,7 +48,7 @@ class TestBarcodeScanning(WorkflowCase):
         self.session.parcel_action('create', reference='Dozen box')
         self.box = self.session.parcel_ids[0]
         self.assertTrue(self.scan(quantity=1, uom_id=self.env.ref('uom.product_uom_dozen').id)['accepted'])
-        self.assertEqual(self.session.line_ids.verified_qty, 12)
+        self.assertEqual(sum(self.session.line_ids.mapped('verified_qty')), 12)
 
     def test_T23_incompatible(self):
         self.assertEqual(self.scan(uom_id=self.env.ref('uom.product_uom_kgm').id)['code'], 'invalid_uom')

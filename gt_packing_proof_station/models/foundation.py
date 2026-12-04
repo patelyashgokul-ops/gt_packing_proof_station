@@ -256,7 +256,8 @@ class Line(models.Model):
     _inherit = 'gt.packing.child'
     _description = 'Packing Requirement Line'
     stock_move_id = fields.Many2one('stock.move', required=True, check_company=True, ondelete='restrict')
-    stock_move_line_id = fields.Many2one('stock.move.line', check_company=True, ondelete='restrict')
+    stock_move_line_id = fields.Many2one('stock.move.line', check_company=True, ondelete='set null')
+    stock_detail_snapshot_id = fields.Integer(index=True)
     product_id = fields.Many2one('product.product', required=True, check_company=True, ondelete='restrict')
     product_uom_id = fields.Many2one('uom.uom', required=True, ondelete='restrict')
     expected_qty = fields.Float(required=True)
@@ -275,7 +276,8 @@ class Line(models.Model):
             line.verified_qty = sum(line.allocation_ids.mapped('quantity'))
 
     def init(self):
-        self.env.cr.execute('CREATE UNIQUE INDEX IF NOT EXISTS gt_packing_requirement_move ON gt_packing_line(session_id,stock_move_id) WHERE stock_move_line_id IS NULL')
+        self.env.cr.execute('DROP INDEX IF EXISTS gt_packing_requirement_move')
+        self.env.cr.execute('CREATE UNIQUE INDEX gt_packing_requirement_move ON gt_packing_line(session_id,stock_move_id) WHERE stock_move_line_id IS NULL AND stock_detail_snapshot_id IS NULL')
         self.env.cr.execute('CREATE UNIQUE INDEX IF NOT EXISTS gt_packing_requirement_detail ON gt_packing_line(session_id,stock_move_line_id) WHERE stock_move_line_id IS NOT NULL')
 
     def _product_weight_kg(self, product):

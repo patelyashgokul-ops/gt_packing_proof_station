@@ -71,6 +71,8 @@ class Session(models.Model):
         facts = super()._delivery_facts()
         p = self.picking_id
         facts.update(company=p.company_id.id, warehouse=p.picking_type_id.warehouse_id.id,
+                     unit_precision=self.env['decimal.precision'].precision_get('Product Unit'),
+                     detail_units=[(d.id, d.uom_id.factor, d.uom_id.parent_path) for d in p.move_line_ids.sorted('id')],
                      tracking=[(m.id, m.product_id.tracking, m.product_id.type,
                                 m.uom_id.factor, m.product_id.uom_id.id,
                                 m.product_id.uom_id.factor) for m in p.move_ids.sorted('id')])
@@ -86,6 +88,10 @@ class Session(models.Model):
             raise ValidationError(_('This action requires Packing state. Resume packing first.'))
         if not self.station_id.active:
             raise ValidationError(_('Station is archived.'))
+        if (self.picking_id.picking_type_id not in self.station_id.operation_type_ids
+                or self.picking_id.picking_type_id.warehouse_id != self.station_id.warehouse_id
+                or self.station_id.company_id != self.company_id):
+            raise ValidationError(_('Station configuration no longer matches this shipment.'))
 
     @api.model
     def station_options(self):
@@ -170,6 +176,8 @@ class Session(models.Model):
             if move.uom_id.compare(total, move.quantity) or move.uom_id.compare(total, move.product_uom_qty) > 0:
                 raise ValidationError(_('Ambiguous shipment quantities. Resolve stock assignment first.'))
             for detail in details:
+                if detail.product_id != move.product_id or detail.company_id != self.company_id:
+                    raise ValidationError(_('Stock detail product or company mismatch. Resolve stock assignment first.'))
                 if not detail.uom_id._has_common_reference(move.uom_id):
                     raise ValidationError(_('Incompatible shipment UoM.'))
                 qty = detail.uom_id._compute_quantity(detail.quantity, move.uom_id, round=False)
@@ -182,7 +190,7 @@ class Session(models.Model):
                         raise ValidationError(_('Serial shipment needs unique one-unit assignments in product UoM.'))
                     serials.add(detail.lot_id.id)
                 values.append({'session_id': self.id, 'stock_move_id': move.id,
-                               'stock_move_line_id': detail.id, 'product_id': product.id,
+                               'stock_move_line_id': detail.id, 'stock_detail_snapshot_id': detail.id, 'product_id': product.id,
                                'product_uom_id': move.uom_id.id, 'expected_qty': qty,
                                'lot_id': detail.lot_id.id, 'tracking_snapshot': product.tracking or 'none',
                                'product_barcode_snapshot': product.barcode})
@@ -277,7 +285,7 @@ class Session(models.Model):
             code, message = code or 'invalid_uom', message or _('Quantity must be positive and finite.')
         if not code:
             if method == 'manual':
-                if (not self.policy_snapshot.get('allow_manual_verification')
+                if (not (self.policy_snapshot or {}).get('allow_manual_verification')
                         or not self.env.user.has_group('gt_packing_proof_station.group_supervisor') or not str(reason).strip()):
                     raise AccessError(_('Manual verification requires policy permission, supervisor role and reason.'))
                 product = self.line_ids.product_id.filtered(lambda p: p.id == product_id)
@@ -308,9 +316,9 @@ class Session(models.Model):
             if not code:
                 unit = self.env['uom.uom'].browse(uom_id).exists() if uom_id else product.uom_id
                 unit.check_access('read')
-                if not unit or not unit._has_common_reference(product.uom_id):
+                if not unit or unit.factor <= 0 or product.uom_id.factor <= 0 or not unit._has_common_reference(product.uom_id):
                     code, message = 'invalid_uom', _('Incompatible UoM')
-                elif (qty != 1 or unit != product.uom_id) and not self.policy_snapshot.get('allow_quantity_entry'):
+                elif (qty != 1 or unit != product.uom_id) and not (self.policy_snapshot or {}).get('allow_quantity_entry'):
                     raise AccessError(_('Quantity entry is disabled by the session policy.'))
                 else:
                     base_qty = unit._compute_quantity(qty, product.uom_id, round=False)
@@ -469,8 +477,8 @@ class Session(models.Model):
                 'station': self.station_id.name, 'operator': self.env.user.display_name, 'state': self.state,
                 'changed': not self._current(), 'reviewed': bool(self.item_reviewed_at),
                 'can_supervise': self.env.user.has_group('gt_packing_proof_station.group_supervisor'),
-                'allow_quantity': bool(self.policy_snapshot.get('allow_quantity_entry')),
-                'allow_manual': bool(self.policy_snapshot.get('allow_manual_verification')),
+                'allow_quantity': bool((self.policy_snapshot or {}).get('allow_quantity_entry')),
+                'allow_manual': bool((self.policy_snapshot or {}).get('allow_manual_verification')),
                 'rejected_count': self.env['gt.packing.scan'].search_count([('session_id', '=', self.id), ('result', '=', 'rejected')]),
                 'lines': [{'id': l.id, 'product_id': l.product_id.id, 'product': l.product_id.display_name,
                            'barcode': l.product_id.barcode or '', 'required': l.expected_qty, 'verified': l.verified_qty,
