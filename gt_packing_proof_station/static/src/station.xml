@@ -144,7 +144,7 @@
         <button class="btn btn-outline-primary" t-on-click="() =&gt; this.workflow('resume_packing')" t-att-disabled="this.locked || s.state !== 'review'">Resume Packing</button>
         <button t-if="s.can_supervise" class="btn btn-outline-danger" t-on-click="() =&gt; this.workflow('cancel_session')" t-att-disabled="this.locked || !this.state.reason || !['draft', 'packing', 'review'].includes(s.state)">Cancel session</button>
         <button t-if="s.can_supervise &amp;&amp; s.changed" class="btn btn-warning" t-on-click="() =&gt; this.workflow('supersede_session')" t-att-disabled="this.locked || !this.state.reason || !['draft', 'packing', 'review'].includes(s.state)">Supersede and rescan</button>
-        <span class="text-muted">Item review only. Weight and photo evidence follow in Phase 3.</span>
+        <span class="text-muted">Item review checks shipment contents. Final packing verification also checks weight, photographs and exceptions. Delivery completion enforcement is inactive.</span>
       </footer>
     </t>
   </main>

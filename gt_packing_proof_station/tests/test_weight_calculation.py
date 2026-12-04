@@ -142,3 +142,11 @@ class TestWeightCalculation(ProofCase):
                 self.box.current_weight_id.with_user(self.operator).write(values)
         with self.assertRaises(AccessError):
             self.box.current_weight_id.with_user(self.manager).unlink()
+
+    def test_cross_company_weight_read(self):
+        from odoo.exceptions import AccessError
+        self.measure()
+        self.operator.company_ids = [(4, self.company2.id)]
+        with self.assertRaises(AccessError):
+            self.box.current_weight_id.with_user(self.operator).with_context(
+                allowed_company_ids=self.company2.ids).read(['actual_weight_kg', 'input_snapshot'])
