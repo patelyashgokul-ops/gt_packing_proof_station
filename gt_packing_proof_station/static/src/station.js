@@ -1,5 +1,5 @@
 /** @odoo-module **/
-import { Component, onMounted, onPatched, onWillStart, proxy, signal, useProps } from "@odoo/owl";
+import { Component, computed, onMounted, onPatched, onWillStart, proxy, signal, useProps } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { router } from "@web/core/browser/router";
@@ -16,6 +16,13 @@ export class PackingStation extends Component {
         this.state = proxy({ stations: [], station: "", query: "", results: [], session: null,
             parcel: "", barcode: "", lot: "", quantity: 1, busy: false, message: "", success: false,
             pending: null, parcelName: "", reason: "", destination: "", manualProduct: "" });
+        // OWL 3 t-model binds writable signals, while the ledger view uses a reactive proxy.
+        this.formModels = Object.fromEntries([
+            "station", "query", "parcel", "barcode", "lot", "quantity", "parcelName", "reason",
+            "destination", "manualProduct",
+        ].map((name) => [name, computed(() => this.state[name], {
+            set: (value) => { this.state[name] = value; },
+        })]));
         // OWL 3 signals hold DOM refs. Restore focus only after the disabled DOM has patched.
         this.focusAfterPatch = true;
         const restoreFocus = () => {

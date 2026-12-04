@@ -6,13 +6,13 @@
       <div><span class="o_pps_eyebrow">GOLOK TECHNOLOGY · PACKING PROOF</span><h1>Packing Proof Station</h1>
         <p class="text-muted mb-0">Verify every item. Keep every scan.</p></div>
       <div><label for="pps_station">Workstation</label>
-        <select id="pps_station" class="form-select" t-model="this.state.station" t-att-disabled="this.locked">
+        <select id="pps_station" class="form-select" t-model="this.formModels.station" t-att-disabled="this.locked">
           <option value="">Select workstation</option><option t-foreach="this.state.stations" t-as="station" t-key="station.id" t-att-value="station.id"><t t-out="station.name"/></option>
         </select></div>
     </header>
     <section class="o_pps_card mb-3" aria-label="Delivery search">
       <form t-on-submit.prevent="this.search" class="d-flex gap-2"><label for="pps_search" class="visually-hidden">Delivery, sales reference, customer or tracking reference</label>
-        <input id="pps_search" class="form-control form-control-lg" placeholder="Delivery, sales reference, customer or tracking reference" t-model="this.state.query" t-att-disabled="this.locked"/>
+        <input id="pps_search" class="form-control form-control-lg" placeholder="Delivery, sales reference, customer or tracking reference" t-model="this.formModels.query" t-att-disabled="this.locked"/>
         <button class="btn btn-primary" t-att-disabled="this.locked || !this.state.station">Find delivery</button></form>
       <p t-if="!this.state.stations.length" class="mt-2">No authorized active workstation. Ask your packing manager to configure access.</p>
       <div t-foreach="this.state.results" t-as="delivery" t-key="delivery.id" class="d-flex justify-content-between align-items-center border-bottom py-3 gap-2">
@@ -41,9 +41,9 @@
             <h2>Scan items</h2><p class="text-muted">Select a parcel. For tracked products, enter the product barcode and assigned lot or serial.</p>
             <form t-on-submit.prevent="() => this.scan()">
               <label for="pps_barcode">Product barcode</label>
-              <input t-ref="this.input" id="pps_barcode" class="form-control form-control-lg o_pps_barcode" autocomplete="off" t-on-keydown="this.onScanKeydown" t-model="this.state.barcode" t-att-disabled="this.locked || s.state !== 'packing' || s.changed || !this.state.parcel"/>
-              <div class="d-flex gap-2 my-3"><div class="flex-grow-1"><label for="pps_lot">Assigned lot / serial</label><input id="pps_lot" class="form-control" t-model="this.state.lot" t-att-disabled="this.locked"/></div>
-                <div t-if="s.allow_quantity"><label for="pps_qty">Quantity (product UoM)</label><input id="pps_qty" class="form-control" type="number" step="any" t-model="this.state.quantity" t-att-disabled="this.locked"/></div></div>
+              <input t-ref="this.input" id="pps_barcode" class="form-control form-control-lg o_pps_barcode" autocomplete="off" t-on-keydown="this.onScanKeydown" t-model="this.formModels.barcode" t-att-disabled="this.locked || s.state !== 'packing' || s.changed || !this.state.parcel"/>
+              <div class="d-flex gap-2 my-3"><div class="flex-grow-1"><label for="pps_lot">Assigned lot / serial</label><input id="pps_lot" class="form-control" t-model="this.formModels.lot" t-att-disabled="this.locked"/></div>
+                <div t-if="s.allow_quantity"><label for="pps_qty">Quantity (product UoM)</label><input id="pps_qty" class="form-control" type="number" step="any" t-model="this.formModels.quantity" t-att-disabled="this.locked"/></div></div>
               <button class="btn btn-primary btn-lg" t-att-disabled="this.locked || !this.state.barcode || !this.state.parcel || s.state !== 'packing' || s.changed"><t t-if="this.state.busy">Processing…</t><t t-else="">Verify scan ↵</t></button>
               <button t-if="this.state.pending" type="button" class="btn btn-warning ms-2" t-on-click="() => this.scan()" t-att-disabled="this.state.busy">Retry original request</button>
               <p class="text-muted mt-2 mb-0" t-if="!this.state.parcel">Create or select a parcel to enable scanning.</p>
@@ -51,7 +51,7 @@
               <p class="mt-2 mb-0" t-if="this.state.pending">Request outcome is uncertain. Retry uses the same UUID and payload. Delivery selection is this.locked until acknowledged.</p>
             </form>
             <div t-if="s.can_supervise" class="mt-3 border-top pt-3">
-              <label for="pps_manual">Explicit product resolution / manual verification</label><select id="pps_manual" class="form-select" t-model="this.state.manualProduct"><option value="">Select required product</option>
+              <label for="pps_manual">Explicit product resolution / manual verification</label><select id="pps_manual" class="form-select" t-model="this.formModels.manualProduct"><option value="">Select required product</option>
                 <option t-foreach="s.lines" t-as="line" t-key="line.id" t-att-value="line.product_id"><t t-out="line.product"/></option></select>
               <button t-if="s.allow_manual" class="btn btn-outline-warning mt-2" t-att-disabled="this.locked || !this.state.manualProduct || !this.state.reason || !this.state.parcel || s.changed || s.state !== 'packing'" t-on-click="() => this.scan(true)">Verify manually</button>
               <button class="btn btn-outline-primary mt-2 ms-2" t-att-disabled="this.locked || !this.state.manualProduct || !this.state.barcode || !this.state.parcel || s.changed || s.state !== 'packing'" t-on-click="() => this.scan()">Resolve ambiguous barcode</button>
@@ -65,16 +65,16 @@
           </table></div></section>
         </div>
         <aside class="o_pps_card mb-3"><h2>Parcel workspace</h2>
-          <label for="pps_parcel">Active parcel</label><select id="pps_parcel" class="form-select mb-3" t-model="this.state.parcel" t-att-disabled="this.locked"><option value="">Select parcel</option>
+          <label for="pps_parcel">Active parcel</label><select id="pps_parcel" class="form-select mb-3" t-model="this.formModels.parcel" t-att-disabled="this.locked"><option value="">Select parcel</option>
             <option t-foreach="s.parcels" t-as="parcel" t-key="parcel.id" t-att-value="parcel.id"><t t-out="parcel.name"/></option></select>
-          <label for="pps_parcel_name">Parcel reference</label><input id="pps_parcel_name" class="form-control mb-2" t-model="this.state.parcelName" t-att-disabled="this.locked"/>
+          <label for="pps_parcel_name">Parcel reference</label><input id="pps_parcel_name" class="form-control mb-2" t-model="this.formModels.parcelName" t-att-disabled="this.locked"/>
           <div class="d-flex gap-2 flex-wrap"><button class="btn btn-outline-primary" t-on-click="() => this.parcel('create')" t-att-disabled="this.locked || !this.state.parcelName || s.state !== 'packing' || s.changed">Create parcel</button>
             <button class="btn btn-light" t-on-click="() => this.parcel('rename')" t-att-disabled="this.locked || !this.state.parcel || !this.state.parcelName || s.state !== 'packing' || s.changed">Rename</button>
             <button class="btn btn-light" t-on-click="() => this.parcel('remove')" t-att-disabled="this.locked || !this.state.parcel || s.state !== 'packing' || s.changed" title="Only empty parcels without history can be removed">Remove empty</button></div>
           <h3 class="mt-4">Contents</h3><p t-if="!this.activeContents.length" class="text-muted">No verified allocations in this parcel.</p>
           <div t-foreach="this.activeContents" t-as="content" t-key="content_index" class="border-bottom py-2"><strong t-out="content.product"/><div><t t-out="content.quantity"/> <t t-out="content.uom"/> <t t-out="content.lot"/></div></div>
-          <label for="pps_reason" class="mt-4">Correction / cancellation reason</label><input id="pps_reason" class="form-control" t-model="this.state.reason" t-att-disabled="this.locked"/>
-          <label for="pps_destination" class="mt-3">Transfer destination</label><select id="pps_destination" class="form-select" t-model="this.state.destination" t-att-disabled="this.locked"><option value="">Select destination</option><option t-foreach="s.parcels" t-as="parcel" t-key="parcel.id" t-att-value="parcel.id"><t t-out="parcel.name"/></option></select>
+          <label for="pps_reason" class="mt-4">Correction / cancellation reason</label><input id="pps_reason" class="form-control" t-model="this.formModels.reason" t-att-disabled="this.locked"/>
+          <label for="pps_destination" class="mt-3">Transfer destination</label><select id="pps_destination" class="form-select" t-model="this.formModels.destination" t-att-disabled="this.locked"><option value="">Select destination</option><option t-foreach="s.parcels" t-as="parcel" t-key="parcel.id" t-att-value="parcel.id"><t t-out="parcel.name"/></option></select>
         </aside>
       </div>
       <section class="o_pps_card mb-3" data-testid="packing-scan-history"><h2>Recent scan history</h2><p class="text-muted">Latest 40 events. Full history remains available in Scan Records. Corrections preserve original events.</p><div class="table-responsive"><table class="table align-middle">
