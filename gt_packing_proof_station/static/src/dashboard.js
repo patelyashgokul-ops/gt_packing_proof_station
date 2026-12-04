@@ -94,3 +94,7 @@ export class PackingDashboard extends Component {
     }
 }
 registry.category("actions").add("gt_packing_dashboard", PackingDashboard);
+registry.category("actions").add("gt_packing_drilldown", async (env, action) => {
+    const result = await env.services.orm.call("gt.packing.dashboard", "get_drilldown", [action.params.filters, action.params.path, action.params.identity]);
+    return env.services.action.doAction(result);
+});

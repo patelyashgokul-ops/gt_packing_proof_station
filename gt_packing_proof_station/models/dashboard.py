@@ -8,6 +8,7 @@ from .verification import SOFT, CATEGORIES
 
 
 LIVE = ['draft', 'packing', 'review', 'verified']
+NAV_IDENTITY = ('key', 'category', 'state', 'station', 'warehouse', 'label', 'id', 'name')
 
 
 def elapsed_minutes(payload):
@@ -147,6 +148,45 @@ class Dashboard(models.AbstractModel):
 
     @api.model
     def get_dashboard(self, values=None):
+        result = self._dashboard(values)
+        # Defer potentially long ID domains until the user actually drills down.
+        def replace_actions(node, path):
+            if isinstance(node, dict):
+                for key, value in list(node.items()):
+                    location = path + [key]
+                    if key == 'action' and isinstance(value, dict) and value.get('type') == 'ir.actions.act_window':
+                        node[key] = {'type': 'ir.actions.client', 'tag': 'gt_packing_drilldown',
+                                     'params': {'filters': values or {}, 'path': location,
+                                                'identity': {k: node[k] for k in NAV_IDENTITY if k in node}}}
+                    else:
+                        replace_actions(value, location)
+            elif isinstance(node, list):
+                for index, item in enumerate(node):
+                    replace_actions(item, path + [index])
+        replace_actions(result, [])
+        return result
+
+    @api.model
+    def get_drilldown(self, values, path, identity=None):
+        self._authorize()
+        if not isinstance(path, list) or not 1 <= len(path) <= 8:
+            raise ValidationError(_('Invalid analytics navigation.'))
+        result = self._dashboard(values)
+        try:
+            parent = None
+            for part in path:
+                if type(part) not in (str, int) or (isinstance(part, int) and part < 0):
+                    raise ValueError()
+                parent, result = result, result[part]
+            if identity is not None and (not isinstance(parent, dict) or {k: parent[k] for k in NAV_IDENTITY if k in parent} != identity):
+                raise ValueError()
+            if not isinstance(result, dict) or result.get('type') != 'ir.actions.act_window':
+                raise ValueError()
+        except (KeyError, IndexError, TypeError, ValueError):
+            raise ValidationError(_('This reporting result changed. Refresh the dashboard and retry.'))
+        return result
+
+    def _dashboard(self, values=None):
         selected, companies, scope, dates, start, end = self._filters(values)
         sessions = self.env['gt.packing.session']
         snapshots = self.env['gt.packing.shipment.snapshot']
@@ -283,7 +323,7 @@ class Dashboard(models.AbstractModel):
                 'evidence_percent': 100*collected_count/required_count if required_count else None,
                 'weight_pass_percent': 100*len(weight['passed'])/len(weight['required']) if weight['required'] else None,
                 'required_categories': required_count, 'collected_categories': collected_count,
-                'recent': rows, 'performance': performance, 'actions': actions,
+                'recent': rows, 'performance': performance[:100], 'performance_total': len(performance), 'actions': actions,
                 'trend': self._trend(scope, history, dates, start, end),
                 'operators': self._operators(scope, history, dates),
                 'date_from': str(start), 'date_to': str(end), 'timezone': self.env.user.tz or 'UTC'}

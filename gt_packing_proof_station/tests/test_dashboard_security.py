@@ -55,3 +55,10 @@ class TestDashboardSecurity(DashboardCase):
         with self.assertRaises(AccessError):
             self.dashboard.with_context(allowed_company_ids=[self.company2.id]).get_dashboard({})
 
+    def test_forged_drilldown(self):
+        for path in (['recent', 0], ['sudo'], [-1], ['__class__'], []):
+            with self.assertRaises(ValidationError):
+                self.dashboard.get_drilldown(self.filters, path)
+        with self.assertRaises(AccessError):
+            self.dashboard.with_user(self.operator).get_drilldown(self.filters, ['kpis', 0, 'action'])
+
