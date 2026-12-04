@@ -81,3 +81,14 @@ class TestWeightCalculation(ProofCase):
         self.session.with_user(self.manager).refresh_product_weights('Refresh corrected product master')
         self.assertFalse(self.session._weight_current(self.box))
         self.assertEqual(self.session.line_ids.weight_snapshot_history[0]['snapshot']['unit_kg'], 1)
+
+    def test_weight_result_forgery(self):
+        from odoo.exceptions import AccessError
+        with self.assertRaises(AccessError):
+            self.env['gt.packing.weight'].with_user(self.operator).create({'outcome': 'passed'})
+        self.measure()
+        for values in ({'outcome': 'passed'}, {'applied_tolerance': 100}, {'measured_by': self.manager.id}):
+            with self.assertRaises(AccessError):
+                self.box.current_weight_id.with_user(self.operator).write(values)
+        with self.assertRaises(AccessError):
+            self.box.current_weight_id.with_user(self.manager).unlink()

@@ -47,6 +47,16 @@ class TestAttachmentSecurity(ProofCase, HttpCase):
         self.authenticate(self.stranger.login, self.stranger.login)
         self.assertIn(self.url_open(url).status_code, (403, 404))
 
+    def test_cross_company_http_download(self):
+        from odoo.tests.common import new_test_user
+        outsider = new_test_user(self.env, login='p3_other_company',
+            groups='stock.group_stock_user,gt_packing_proof_station.group_manager',
+            company_id=self.company2.id, company_ids=[(6, 0, self.company2.ids)])
+        self.authenticate(outsider.login, outsider.login)
+        response = self.url_open('/web/content/%s?download=1' % self.attachment.id)
+        self.assertIn(response.status_code, (403, 404))
+        self.assertNotEqual(response.content, bytes(self.attachment.raw))
+
     def test_T45_T46_T47_direct_mutation(self):
         for values in ({'name': 'fake.png'}, {'raw': b'bad'}, {'public': True}, {'res_id': 0},
                 {'res_model': 'res.partner'}, {'access_token': 'public-token'}):

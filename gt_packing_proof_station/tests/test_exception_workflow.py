@@ -5,6 +5,19 @@ from .proof_common import ProofCase
 
 @tagged('post_install', '-at_install', 'phase3')
 class TestExceptionWorkflow(ProofCase):
+    def test_review_activity_deduplication(self):
+        self.configure(allow_weight_exception_approval=True)
+        self.measure(1)
+        exception = self.exception('weight_mismatch')
+        self.session.exception_action(exception.id, 'request', 'Manager review requested')
+        activity = exception.activity_id
+        self.assertTrue(activity)
+        self.assertEqual(activity.user_id, self.manager)
+        self.session.exception_action(exception.id, 'request', 'Additional information supplied')
+        self.assertEqual(exception.activity_id, activity)
+        self.measure(2.2, reason='Correct manually entered measurement')
+        self.assertEqual(exception.state, 'resolved')
+        self.assertFalse(activity.exists())
     def test_T48_T51_deduplication(self):
         self.measure(1)
         original = self.exception('weight_mismatch')
