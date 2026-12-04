@@ -16,3 +16,4 @@ from . import test_evidence_report, test_report_security, test_package_integrity
 from . import test_proof_delivery_guard, test_identity_delivery_guard
 from . import test_phase4_demo
 from . import test_shipment_ui
+from . import test_photo_delivery_guard
