@@ -5,6 +5,16 @@ from .proof_common import ProofCase
 
 @tagged('post_install', '-at_install', 'phase3')
 class TestExceptionWorkflow(ProofCase):
+    def test_cancel_completes_review_activity(self):
+        self.configure(allow_weight_exception_approval=True)
+        self.measure(1)
+        exception = self.exception('weight_mismatch')
+        self.session.exception_action(exception.id, 'request', 'Request independent review')
+        activity = exception.activity_id
+        self.session.with_user(self.manager).cancel_session('Cancel this sample shipment packing')
+        self.assertEqual(exception.state, 'superseded')
+        self.assertTrue(activity.date_done)
+
     def test_review_activity_deduplication(self):
         self.configure(allow_weight_exception_approval=True)
         self.measure(1)

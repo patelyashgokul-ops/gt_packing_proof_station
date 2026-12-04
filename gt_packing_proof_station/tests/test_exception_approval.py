@@ -106,6 +106,7 @@ class TestExceptionApproval(ProofCase):
         data = self.session.with_user(self.manager).supersede_session('Revise changed shipment requirements')
         revised = self.service.browse(data['id'])
         self.assertEqual(revised.revision, 2)
+        self.assertEqual(exception.state, 'superseded')
         self.assertFalse(revised.exception_ids.filtered(lambda e: e.state == 'approved'))
         self.assertFalse(revised.evaluate_readiness()['ready'])
 
