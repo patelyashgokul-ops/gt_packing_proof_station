@@ -20,6 +20,13 @@ class Audit(models.AbstractModel):
     _description = 'Packing audit security boundary'
     _check_company_auto = True
 
+    def read(self, fields=None, load='_classic_read'):
+        self.check_access('read')
+        for record in self:
+            session = record if record._name == 'gt.packing.session' else record.session_id
+            session.picking_id.check_access('read')
+        return super().read(fields=fields, load=load)
+
     @api.model_create_multi
     def create(self, vals_list):
         raise AccessError(_('Audit records require a controlled server operation.'))
