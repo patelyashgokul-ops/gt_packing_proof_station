@@ -70,9 +70,14 @@ class TestProofStationUi(PackingCase, HttpCase):
                 const select=document.querySelector('.modal select');
                 const option=[...select.options].find(o=>o.textContent.includes('Approve specific exception'));
                 select.value=option.value; select.dispatchEvent(new Event('change',{bubbles:true}));
+                await new Promise(resolve=>setTimeout(resolve,100));
                 const reason=document.querySelector('.modal textarea');
+                reason.focus();
                 reason.value='Independent manager confirms contents and permits variance';
                 reason.dispatchEvent(new Event('input',{bubbles:true}));
+                reason.dispatchEvent(new Event('change',{bubbles:true}));
+                reason.blur();
+                await new Promise(resolve=>setTimeout(resolve,100));
                 document.querySelector('.modal button[name="action_apply"]').click();
                 await until(()=>!document.querySelector('.modal'));
                 await until(()=>document.querySelector('.o_form_view').textContent.includes('Approved'));
