@@ -59,7 +59,8 @@
             <span t-else="">Review required. See original parcel outcomes and approvals below.</span>
           </p>
           <t t-set="required_photo_categories" t-value="[c for c in ['open_box','sealed_parcel','shipping_label'] if f['policy'].get('require_%s_photo' % c)]"/>
-          <t t-set="missing_required_photos" t-value="[(p['id'], c) for p in f['parcels'] for c in required_photo_categories if not any(e['parcel_id'] == p['id'] and e['category'] == c for e in f['evidence'])]"/>
+          <t t-set="captured_photo_keys" t-value="[(e['parcel_id'], e['category']) for e in f['evidence']]"/>
+          <t t-set="missing_required_photos" t-value="[(p['id'], c) for p in f['parcels'] for c in required_photo_categories if (p['id'], c) not in captured_photo_keys]"/>
           <p>Photograph completeness:
             <span t-if="not required_photo_categories">Not required by the captured policy.</span>
             <span t-elif="f['parcels'] and not missing_required_photos">Complete.</span>
