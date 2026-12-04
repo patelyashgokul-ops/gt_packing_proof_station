@@ -56,7 +56,7 @@ class TestWeightCalculation(ProofCase):
         self.assertEqual(self.box.current_weight_id.actual_weight_kg, .45359237)
 
     def test_source_pounds_match_manual_at_zero_tolerance(self):
-        self.env['ir.config_parameter'].sudo().set_param('product.weight_in_lbs', '1')
+        self.env['ir.config_parameter'].sudo().set_str('product.weight_in_lbs', '1')
         self.configure(weight_tolerance_percent=0)
         manager = self.session.with_user(self.manager)
         manager.refresh_product_weights('Normalize configured pound source weights exactly')
