@@ -181,9 +181,9 @@ class Session(models.Model):
 
     def _delivery_facts(self):
         self.ensure_one()
-        return {'picking': self.picking_id.id, 'state': self.picking_id.state, 'operation': self.picking_id.picking_type_id.id, 'partner': self.picking_id.partner_id.id, 'carrier': self.picking_id.carrier_id.id if 'carrier_id' in self.picking_id._fields else False, 'tracking': self.picking_id.carrier_tracking_ref if 'carrier_tracking_ref' in self.picking_id._fields else False, 'moves': [(m.id,m.product_id.id,m.uom_id.id,m.product_uom_qty,m.quantity) for m in self.picking_id.move_ids.sorted('id')], 'details': [(l.id,l.move_id.id,l.product_id.id,l.uom_id.id,l.quantity,l.lot_id.id,l.package_id.id,l.result_package_id.id) for l in self.picking_id.move_line_ids.sorted('id')]}
+        return {'picking': self.picking_id.id, 'state': self.picking_id.state, 'operation': self.picking_id.picking_type_id.id, 'partner': self.picking_id.partner_id.id, 'carrier': self.picking_id.carrier_id.id if 'carrier_id' in self.picking_id._fields else False, 'tracking': self.picking_id.carrier_tracking_ref if 'carrier_tracking_ref' in self.picking_id._fields else False, 'moves': [(m.id,m.product_id.id,m.uom_id.id,m.product_uom_qty,m.quantity,m.state) for m in self.picking_id.move_ids.sorted('id')], 'details': [(l.id,l.move_id.id,l.product_id.id,l.uom_id.id,l.quantity,l.lot_id.id,l.package_id.id,l.result_package_id.id) for l in self.picking_id.move_line_ids.sorted('id')]}
 
-    @api.depends('picking_id.state', 'picking_id.move_ids.product_uom_qty', 'picking_id.move_ids.quantity', 'picking_id.move_line_ids.quantity', 'picking_id.move_line_ids.lot_id', 'picking_id.move_line_ids.result_package_id')
+    @api.depends('picking_id', 'picking_id.state', 'picking_id.picking_type_id', 'picking_id.partner_id', 'picking_id.carrier_id', 'picking_id.carrier_tracking_ref', 'picking_id.move_ids', 'picking_id.move_line_ids', 'picking_id.move_ids.product_id', 'picking_id.move_ids.uom_id', 'picking_id.move_ids.product_uom_qty', 'picking_id.move_ids.quantity', 'picking_id.move_ids.state', 'picking_id.move_line_ids.move_id', 'picking_id.move_line_ids.product_id', 'picking_id.move_line_ids.uom_id', 'picking_id.move_line_ids.quantity', 'picking_id.move_line_ids.lot_id', 'picking_id.move_line_ids.package_id', 'picking_id.move_line_ids.result_package_id')
     def _changed(self):
         for r in self:
             r.delivery_changed = fingerprint(r._delivery_facts()) != r.snapshot_fingerprint
@@ -367,7 +367,7 @@ class Scan(models.Model):
             if r.result == 'accepted' and (not r.packing_line_id or r.product_id != r.packing_line_id.product_id or r.lot_id != r.packing_line_id.lot_id or (r.product_id.tracking and not r.lot_id)):
                 raise ValidationError(_('Accepted events require exact requirement identity.'))
             e = r.reversed_event_id
-            if bool(e) != (r.event_type == 'reversal') or (e and (e == r or e.session_id != r.session_id or e.result != 'accepted' or e.event_type != 'scan' or e.packing_line_id != r.packing_line_id or e.quantity != r.quantity)):
+            if bool(e) != (r.event_type == 'reversal') or (e and (e == r or r.result != 'accepted' or e.parcel_id != r.parcel_id or e.session_id != r.session_id or e.result != 'accepted' or e.event_type != 'scan' or e.packing_line_id != r.packing_line_id or e.quantity != r.quantity)):
                 raise ValidationError(_('Invalid compensating event.'))
 
 

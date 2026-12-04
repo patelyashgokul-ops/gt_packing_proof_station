@@ -134,6 +134,9 @@ class TestIntegrity(PackingCase):
         self.assertNotEqual(event,repeat)
         with self.assertRaises(ValidationError),self.cr.savepoint():
             super(Audit,events).create(dict(values,request_uuid=str(uuid.uuid4()),event_type='reversal',reversed_event_id=event.id,quantity=2))
+        wrong_parcel = self.parcel(session,'WRONG-REVERSAL')
+        with self.assertRaises(ValidationError),self.cr.savepoint():
+            super(Audit,events).create(dict(values,request_uuid=str(uuid.uuid4()),event_type='reversal',reversed_event_id=event.id,parcel_id=wrong_parcel.id))
         reverse = super(Audit,events).create(dict(values,request_uuid=str(uuid.uuid4()),event_type='reversal',reversed_event_id=event.id))
         self.assertEqual(reverse.reversed_event_id,event)
         with self.assertRaises(AccessError):
@@ -188,3 +191,9 @@ class TestIntegrity(PackingCase):
         self.station.authorized_user_ids=[(6,0,self.manager.ids)]
         with self.assertRaises(AccessError):
             self.new_session()
+
+    def test_snapshot_cache_invalidation(self):
+        session=self.new_session()
+        self.assertFalse(session.delivery_changed)
+        self.picking.partner_id=self.env['res.partner'].create({'name':'Changed recipient'})
+        self.assertTrue(session.delivery_changed)
