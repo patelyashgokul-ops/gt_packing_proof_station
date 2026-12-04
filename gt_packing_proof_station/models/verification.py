@@ -674,6 +674,9 @@ class Session(models.Model):
     def station_state(self):
         data = super().station_state()
         data['proof'] = self._readiness()
+        data['step'] = (6 if self.state == 'verified' else 2 if not self.item_reviewed_at else
+                        3 if data['proof']['outstanding_weight_checks'] else
+                        4 if data['proof']['missing_photo_categories'] else 5)
         data['can_manage'] = self.env.user.has_group('gt_packing_proof_station.group_manager')
         data['can_override_tare'] = data['can_supervise'] and bool((self.policy_snapshot or {}).get('allow_manual_tare_override'))
         data['photo_categories'] = [{'key': c, 'name': c.replace('_', ' ').title(),
@@ -695,6 +698,9 @@ class Session(models.Model):
                     any(e.input_fingerprint == fingerprint(f) for c, p, cat, f, d in self._proof_requirements() if p == parcel and c == e.exception_type))
                 if approved:
                     status = 'exception_approved'
+                elif self.exception_ids.filtered(lambda e: e.parcel_id == parcel and e.state == 'under_review' and
+                        e.exception_type in ('weight_mismatch', 'missing_product_weight')):
+                    status = 'approval_required'
             parcel_data.update(product_weight=product_weight, missing_products=missing, tare=parcel.packaging_weight_kg,
                 tare_source=parcel.tare_source or 'policy default (pending evaluation)', expected=product_weight + parcel.packaging_weight_kg,
                 actual=weight.actual_weight_kg if weight else None, unit=weight.input_unit if weight else 'kg',
