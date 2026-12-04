@@ -26,9 +26,13 @@ class TestTrackedStockCompletion(CompletionCase):
         self.session = self.service.browse(self.service.start_packing(picking.id, self.station.id)['id'])
         self.session.parcel_action('create', reference='First six units')
         self.box = self.session.parcel_ids
+        for index in range(6):
+            self.scan(product.barcode)
+        self.assertTrue(self.session.review_items()['ok'])
         self.session.upload_photo(self.box.id, 'other', base64.b64encode(ProofCase.image()).decode(),
             'GENERATED-sample.png', 'image/png', notes='Generated test fixture')
-        self.verify()
+        self.session.complete_verification()
+        self.assertEqual(self.session.state, 'verified')
         action = picking.with_user(self.operator).button_validate()
         self.assertEqual(action['res_model'], 'stock.backorder.confirmation')
         self.assertEqual(self.session.state, 'verified')
