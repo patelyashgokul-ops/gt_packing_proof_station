@@ -2,6 +2,9 @@
 import threading
 import unittest
 import uuid
+import base64
+import io
+from PIL import Image
 from unittest.mock import patch
 from psycopg2.errors import SerializationFailure, DeadlockDetected
 from odoo import api, SUPERUSER_ID
@@ -29,6 +32,11 @@ class TestCompletionConcurrency(unittest.TestCase):
             update(session, {'delivery_snapshot': facts, 'snapshot_fingerprint': fingerprint(facts)})
             session = session.with_user(fixture['users'][0])
             session.process_barcode(fixture['parcel'], fixture['barcode'], str(uuid.uuid4()), lot_code=fixture['lot'])
+            if kind == 'duplicate':
+                sample = io.BytesIO()
+                Image.new('RGB', (32, 24), 'blue').save(sample, format='PNG')
+                session.upload_photo(fixture['parcel'], 'other', base64.b64encode(sample.getvalue()).decode(),
+                    'GENERATED-race-fixture.png', 'image/png', notes='Generated sample; not genuine shipment evidence')
             session.review_items()
             session.complete_verification()
             assert session.state == 'verified'
@@ -92,6 +100,13 @@ class TestCompletionConcurrency(unittest.TestCase):
                     assert session.picking_id.move_line_ids.lot_id.name == fixture['lot']
             else:
                 assert session.state != 'completed' and not snapshots
+            if kind == 'duplicate':
+                assert session.picking_id.state == 'done' and len(snapshots) == 1
+                actor = session.with_user(fixture['users'][0])
+                actor.picking_id.carrier_tracking_ref = 'SAMPLE-MANUAL-TRACKING'
+                snapshots.with_user(fixture['users'][0]).append_amendment('Sample fixture reference clarification after dispatch')
+                env.flush_all()
+                cr.commit()  # Committed preservation fixture only.
         return results
 
     def test_T33_reopen_completion(self):
