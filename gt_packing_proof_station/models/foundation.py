@@ -153,6 +153,8 @@ class Session(models.Model):
             station.check_access('read')
             if not picking or not station or picking.company_id not in self.env.companies or self.env.user not in station.authorized_user_ids:
                 raise AccessError(_('Authorized delivery and station required.'))
+            self.flush_model(['state', 'picking_id', 'revision'])
+            picking.flush_recordset()
             self.env.cr.execute('SELECT id FROM stock_picking WHERE id = %s FOR UPDATE', [picking.id])
             previous = self.browse(vals.get('previous_session_id')).exists()
             if previous:
@@ -236,6 +238,13 @@ class Parcel(models.Model):
     evidence_ids = fields.One2many('gt.packing.evidence','parcel_id')
     _reference_unique = models.Constraint('UNIQUE(session_id,parcel_reference)', 'Parcel reference must be unique in session.')
 
+    @api.constrains('native_package_id', 'session_id')
+    def _package_integrity(self):
+        for parcel in self:
+            package = parcel.native_package_id
+            if package and (package.company_id != parcel.company_id or package not in parcel.session_id.picking_id.move_line_ids.result_package_id):
+                raise ValidationError(_('Native package must belong to this delivery and company.'))
+
     @api.constrains('packaging_weight_kg','expected_product_weight_kg','expected_total_weight_kg','actual_weight_kg')
     def _weights(self):
         for r in self:
@@ -268,6 +277,12 @@ class Line(models.Model):
     def init(self):
         self.env.cr.execute('CREATE UNIQUE INDEX IF NOT EXISTS gt_packing_requirement_move ON gt_packing_line(session_id,stock_move_id) WHERE stock_move_line_id IS NULL')
         self.env.cr.execute('CREATE UNIQUE INDEX IF NOT EXISTS gt_packing_requirement_detail ON gt_packing_line(session_id,stock_move_line_id) WHERE stock_move_line_id IS NOT NULL')
+
+    def _product_weight_kg(self, product):
+        if not product.weight:
+            return None
+        unit = product.product_tmpl_id._get_weight_uom_id_from_ir_config_parameter()
+        return unit._compute_quantity(product.weight, self.env.ref('uom.product_uom_kgm'), round=False)
 
     def _normalized_qty(self, quantity):
         self.ensure_one()
@@ -378,7 +393,7 @@ class Evidence(models.Model):
             a = r.attachment_id
             if r.parcel_id.session_id != r.session_id or a.company_id != r.company_id or a.public or a.access_token or a.res_model != r._name or a.res_id != r.id:
                 raise ValidationError(_('Evidence requires private, exclusively owned attachment storage.'))
-            raw = a.raw or b''
+            raw = bytes(a.raw) if a.raw else b''
             if not raw or hashlib.sha256(raw).hexdigest() != r.content_checksum or len(raw) != r.byte_size or a.mimetype != r.mimetype or a.name != r.filename:
                 raise ValidationError(_('Evidence metadata or checksum does not match stored content.'))
             try:

@@ -32,7 +32,7 @@ class TestIntegrity(PackingCase):
         for user in (self.stranger,self.supervisor):
             # Supervisor is authorized; internal stranger is not.
             if user == self.supervisor:
-                self.assertEqual(evidence.attachment_id.with_user(user).raw,evidence.attachment_id.raw)
+                self.assertEqual(bytes(evidence.attachment_id.with_user(user).raw),bytes(evidence.attachment_id.raw))
             else:
                 with self.assertRaises(AccessError):
                     evidence.attachment_id.with_user(user).read(['raw'])
@@ -149,3 +149,9 @@ class TestIntegrity(PackingCase):
         parcel = self.parcel(session)
         with self.assertRaises(ValidationError),self.cr.savepoint():
             super(Audit,self.env['gt.packing.scan']).create({'session_id':session.id,'parcel_id':parcel.id,'barcode':self.products[2].barcode,'product_id':self.products[2].id,'quantity':1,'event_type':'scan','result':'accepted','operator_id':self.operator.id,'scanned_at':fields.Datetime.now(),'request_uuid':str(uuid.uuid4())})
+
+    def test_weight_units_and_missing_weight(self):
+        lines=self.env['gt.packing.line']
+        self.assertIsNone(lines._product_weight_kg(self.products[1]))
+        self.env['ir.config_parameter'].set_param('product.weight_in_lbs','1')
+        self.assertAlmostEqual(lines._product_weight_kg(self.products[0]),0.45359237,places=6)
