@@ -2,6 +2,14 @@
   <record id="action_packing_station" model="ir.actions.client"><field name="name">Packing Station</field><field name="tag">gt_packing_station</field></record>
   <menuitem id="menu_packing_station" name="Packing Station" parent="menu_root" action="action_packing_station" sequence="1" groups="gt_packing_proof_station.group_operator"/>
   <menuitem id="menu_pending_deliveries" name="Pending Deliveries" parent="menu_root" action="action_packing_station" sequence="2" groups="gt_packing_proof_station.group_operator"/>
+  <menuitem id="menu_audit_records" name="Audit Records" parent="menu_root" sequence="30" groups="gt_packing_proof_station.group_operator"/>
+  <record id="menu_session" model="ir.ui.menu"><field name="parent_id" ref="menu_audit_records"/></record>
+  <record id="menu_parcel" model="ir.ui.menu"><field name="parent_id" ref="menu_audit_records"/></record>
+  <record id="menu_line" model="ir.ui.menu"><field name="parent_id" ref="menu_audit_records"/></record>
+  <record id="menu_allocation" model="ir.ui.menu"><field name="parent_id" ref="menu_audit_records"/></record>
+  <record id="menu_scan" model="ir.ui.menu"><field name="parent_id" ref="menu_audit_records"/></record>
+  <record id="menu_evidence" model="ir.ui.menu"><field name="parent_id" ref="menu_audit_records"/></record>
+  <record id="menu_exception" model="ir.ui.menu"><field name="parent_id" ref="menu_audit_records"/></record>
   <record id="session_workflow_form" model="ir.ui.view">
     <field name="name">gt.packing.session.workflow</field><field name="model">gt.packing.session</field><field name="inherit_id" ref="session_form"/>
     <field name="arch" type="xml"><xpath expr="//form/sheet" position="before"><header><button name="action_station" type="object" string="Open Packing Station" class="btn-primary"/></header></xpath></field>
