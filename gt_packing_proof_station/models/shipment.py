@@ -17,6 +17,7 @@ from .workflow import insert, update
 
 _completion = ContextVar('packing_stock_completion', default=None)
 _locking = ContextVar('packing_stock_locking', default=False)
+_pending_finalization = ContextVar('packing_pending_finalization', default=None)
 
 
 def trusted(picking):
@@ -366,6 +367,7 @@ class Session(models.Model):
                 raise ValidationError(_('Completed shipment quantity or tracked identity differs from verified packing. Stock completion was rolled back.'))
         completed_at = self.picking_id.date_done or max(self.picking_id.move_ids.filtered(lambda m: m.state == 'done').mapped('date'))
         payload = dict(payload, completed_at=fields.Datetime.to_string(completed_at),
+            carrier=self.picking_id.carrier_id.name or '', tracking=self.picking_id.carrier_tracking_ref or '',
             completion_actor=self.env.user.display_name, completion_actor_id=self.env.uid)
         snapshot = insert(self.env, 'gt.packing.shipment.snapshot', {'name': self.picking_id.name + '/PPS/' + str(self.revision),
             'session_id': self.id, 'picking_id': self.picking_id.id, 'session_revision': self.revision,
@@ -643,8 +645,20 @@ class Picking(models.Model):
         return result
 
     def _action_done(self):
-        # Move completion owns the pre-split guard and finalization. No recursive validate.
-        return super()._action_done()
+        # Include native picking post-processing/carrier failures in rollback.
+        # Move boundary captures proof before splitting; finalize only once the
+        # full picking method has successfully supplied date_done.
+        with self.env.cr.savepoint():
+            pending = (self.env.cr, frozenset(self.ids), {})
+            token = _pending_finalization.set(pending)
+            try:
+                result = super()._action_done()
+                with completion_scope(self):
+                    for session, payload in pending[2].values():
+                        session._finalize_shipment(payload)
+                return result
+            finally:
+                _pending_finalization.reset(token)
 
     def write(self, vals):
         if 'packing_enforcement_policy_id' in vals:
@@ -719,7 +733,11 @@ class Move(models.Model):
             with completion_scope(guarded | self.picking_id.filtered(trusted)):
                 result = super()._action_done(cancel_backorder=cancel_backorder)
                 for session, payload in checks:
-                    session._finalize_shipment(payload)
+                    pending = _pending_finalization.get()
+                    if pending and pending[0] is self.env.cr and session.picking_id.id in pending[1]:
+                        pending[2][session.picking_id.id] = (session, payload)
+                    else:
+                        session._finalize_shipment(payload)
             return result
 
     def write(self, vals):

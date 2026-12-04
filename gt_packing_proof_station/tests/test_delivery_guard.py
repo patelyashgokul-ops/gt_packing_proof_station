@@ -8,7 +8,7 @@ class TestDeliveryGuard(CompletionCase):
     def test_reasoned_policy_revision_requires_new_packing(self):
         self.verify()
         original = dict(self.session.policy_snapshot)
-        self.policy.revise_requirements({'require_shipping_label_photo': True}, 'Mandatory label evidence now required')
+        self.policy.with_user(self.manager).revise_requirements({'require_shipping_label_photo': True}, 'Mandatory label evidence now required')
         self.assertEqual(self.session.policy_snapshot, original)
         with self.assertRaisesRegex(ValidationError, 'policy requirements changed'):
             self.picking.with_context(skip_backorder=True).button_validate()
@@ -80,6 +80,7 @@ class TestDeliveryGuard(CompletionCase):
         snapshot = self.complete()
         self.assertEqual(len(snapshot), 1)
         self.assertEqual(self.session.state, 'completed')
+        self.assertEqual(snapshot.completed_at, self.picking.date_done)
 
     def test_T69_policy_cannot_weaken(self):
         with self.assertRaises(ValidationError):
