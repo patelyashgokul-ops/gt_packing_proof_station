@@ -49,8 +49,10 @@ class TestExceptionApproval(ProofCase):
 
     def test_T59_reason(self):
         exception = self.mismatch()
-        with self.assertRaises(ValidationError):
-            self.session.with_user(self.manager).exception_action(exception.id, 'approve', ' ')
+        for reason in (' ', False, None, 12345, {}):
+            with self.subTest(reason=reason), self.assertRaises(ValidationError):
+                self.session.with_user(self.manager).exception_action(exception.id, 'approve', reason,
+                                                                      exception.input_fingerprint)
 
     def test_T60_self_approval(self):
         exception = self.mismatch()

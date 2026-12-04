@@ -112,6 +112,8 @@ class TestWeightCalculation(ProofCase):
         original = self.box.current_weight_id
         with self.assertRaises(ValidationError):
             self.measure(2.19)
+        with self.assertRaises(ValidationError):
+            self.measure(2.19, reason=False)
         self.measure(2.19, reason='Correct transcription error')
         self.assertEqual(self.box.current_weight_id.superseded_id, original)
         self.assertEqual(original.actual_weight_kg, 2.2)

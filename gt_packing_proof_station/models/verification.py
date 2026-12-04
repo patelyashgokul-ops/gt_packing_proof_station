@@ -368,7 +368,7 @@ class Session(models.Model):
         if not self._content_facts(parcel):
             raise ValidationError(_('An empty parcel cannot have a weight verification.'))
         actual = weight_kg(value, unit)
-        if parcel.current_weight_id and len(str(reason).strip()) < 5:
+        if parcel.current_weight_id and (not isinstance(reason, str) or len(reason.strip()) < 5):
             raise ValidationError(_('A meaningful measurement correction reason is required.'))
         self._initialize_tare(parcel)
         self._evaluate_weight(parcel, actual, str(value), unit, reason)
@@ -414,7 +414,7 @@ class Session(models.Model):
         self._editable_proof()
         if not self.env.user.has_group('gt_packing_proof_station.group_supervisor') or not (self.policy_snapshot or {}).get('allow_manual_tare_override'):
             raise AccessError(_('Policy permission and supervisor authorization are required for manual tare.'))
-        if len(str(reason).strip()) < 5:
+        if not isinstance(reason, str) or len(reason.strip()) < 5:
             raise ValidationError(_('A meaningful tare override reason is required.'))
         try:
             if isinstance(value, bool):
@@ -436,7 +436,7 @@ class Session(models.Model):
         self._editable_proof()
         if not self.env.user.has_group('gt_packing_proof_station.group_manager'):
             raise AccessError(_('Manager required to refresh product weight snapshots.'))
-        if len(str(reason).strip()) < 5:
+        if not isinstance(reason, str) or len(reason.strip()) < 5:
             raise ValidationError(_('A meaningful weight refresh reason is required.'))
         affected = self.env['gt.packing.parcel']
         for line in self.line_ids:
@@ -459,6 +459,9 @@ class Session(models.Model):
         self._sync_requirements(reason)
 
     def correct_scan(self, event_id, reason, destination_parcel_id=False):
+        self._authorize()
+        if not isinstance(reason, str):
+            raise ValidationError(_('A text correction reason is required.'))
         result = super().correct_scan(event_id, reason, destination_parcel_id)
         event = self.env['gt.packing.scan'].browse(event_id)
         parcels = event.parcel_id | (self._parcel(destination_parcel_id) if destination_parcel_id else self.env['gt.packing.parcel'])
@@ -492,7 +495,7 @@ class Session(models.Model):
             previous.check_access('read')
             if previous.parcel_id != parcel or not previous.active or previous.evidence_type != category:
                 raise ValidationError(_('Select current evidence in this parcel and category.'))
-            if len(str(reason).strip()) < 5:
+            if not isinstance(reason, str) or len(reason.strip()) < 5:
                 raise ValidationError(_('A meaningful photograph replacement reason is required.'))
         safe_name = re.sub(r'[^A-Za-z0-9_.-]', '_', str(filename).replace('\\', '/').split('/')[-1])[:100]
         safe_name = safe_name.strip('.') or 'photograph'
@@ -642,7 +645,8 @@ class Session(models.Model):
         exception.check_access('read')
         if not exception or exception.session_id != self:
             raise AccessError(_('Exception does not belong to this session.'))
-        if action not in ('request', 'return', 'approve', 'reject') or len(str(reason).strip()) < 5:
+        if (action not in ('request', 'return', 'approve', 'reject') or
+                not isinstance(reason, str) or len(reason.strip()) < 5):
             raise ValidationError(_('Choose a supported decision and give a meaningful reason.'))
         if action in ('approve', 'reject') and not self.env.user.has_group('gt_packing_proof_station.group_manager'):
             raise AccessError(_('Packing manager required for approval decisions.'))
@@ -766,7 +770,7 @@ class Session(models.Model):
         self._lock()
         if not self.env.user.has_group('gt_packing_proof_station.group_supervisor'):
             raise AccessError(_('Supervisor required to reopen verification.'))
-        if self.state != 'verified' or len(str(reason).strip()) < 5:
+        if self.state != 'verified' or not isinstance(reason, str) or len(reason.strip()) < 5:
             raise ValidationError(_('Verified session and a meaningful reopening reason required.'))
         update(self, {'state': 'review', 'verified_at': False, 'verified_by': False, 'final_fingerprint': False})
         self._audit('reopen_verification', reason)
@@ -774,12 +778,18 @@ class Session(models.Model):
         return self.station_state()
 
     def cancel_session(self, reason):
+        self._authorize()
+        if not isinstance(reason, str):
+            raise ValidationError(_('A text cancellation reason is required.'))
         super().cancel_session(reason)
         for exception in self.exception_ids.filtered(lambda e: e.state not in ('resolved', 'superseded')):
             self._decision(exception, 'superseded', _('Session cancelled: %s', reason))
         return self.station_state()
 
     def supersede_session(self, reason):
+        self._authorize()
+        if not isinstance(reason, str):
+            raise ValidationError(_('A text session revision reason is required.'))
         result = super().supersede_session(reason)
         for exception in self.exception_ids.filtered(lambda e: e.state != 'resolved'):
             self._decision(exception, 'superseded', _('Session revision superseded: %s', reason))
