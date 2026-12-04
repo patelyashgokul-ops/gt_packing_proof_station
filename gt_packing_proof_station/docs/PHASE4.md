@@ -86,12 +86,16 @@ required for logical parcels, or silently repacked by this addon.
 
 ## Transaction and concurrency design
 
-Operational services share picking -> ordered moves -> ordered details -> session
-locking. Completion writes the picking lock version, locks move/detail/session
-rows, invalidates caches and rechecks authoritative facts. Mutating native stock
-records acquires the same parent lock, including creation (preventing new detail
-phantoms). Policy revisions acquire affected pickings in ascending order then
-the policy row; completion takes a policy share lock after picking/session locks.
+Operational services first share-lock the stable operation-type row, then lock
+picking -> ordered moves -> ordered details -> session. Completion writes the
+picking lock version, invalidates caches and rechecks authoritative facts.
+Native stock mutation uses the same parent lock, including creation, preventing
+new detail phantoms. Policy activation/revision updates a dedicated version on
+the operation row before locking affected pickings and the policy. Its exclusive
+lock serializes scope changes, including previously absent policies and pickings
+created by transactions with older snapshots. Distinct deliveries retain
+compatible shared scope locks. Completion also share-locks product templates,
+variants, UoMs, lots and packages before checking current master-data facts.
 Repeatable-read serialization failures require the usual **whole transaction**
 retry. No business method commits. ContextVar scopes always unwind in `finally`.
 
@@ -102,9 +106,11 @@ session and picking prevents duplicate authoritative snapshots. Retry/duplicate
 validation cannot generate a second snapshot. Report rendering is separate from
 stock completion and does not mutate packing or stock state.
 
-The remaining deployment race audit must include policy activation concurrent
-with a previously unconfigured transaction, mutable master-data changes, and
-third-party extensions. The release gate remains closed pending acceptance.
+Independent-cursor tests cover reopening, quantities, serials, duplicate
+validation, policy revision/activation, old-snapshot picking creation, photo
+replacement, parcel correction, approval and product weight changes. Third-party
+extensions introducing different mutation/completion paths need separate
+integration acceptance and must preserve the documented lock order.
 
 ## Historical storage and tracking
 
@@ -122,9 +128,11 @@ fields may be derived from the captured content without recapturing master data.
 
 `stock_delivery` provides `carrier_id` and `carrier_tracking_ref`. Both may be
 absent. Later changes append `gt.packing.tracking.event` with previous/new
-reference, carrier name, authenticated actor and time. Origin is deliberately
-`native_record_unspecified`: the addon cannot infer that a standard field write
-was carrier-provided, and never makes that claim. Standard sudo carrier updates
+reference, carrier name, authenticated actor and time. Origin is
+`native_record_unspecified` for standard field writes: the addon cannot infer
+carrier origin. The authorized, reasoned tracking amendment service records
+`manual` through a cursor-bound server capability; caller context cannot forge
+carrier origin. Standard sudo carrier updates
 remain supported; ordinary manual changes require packing manager permission.
 The authorized amendment wizard permits a reasoned tracking correction or note,
 preserving the original snapshot and recording an append-only amendment.
@@ -146,8 +154,12 @@ completion until an authorized new packing revision is made. Completed snapshots
 remain unchanged. `create_packing_revision(reason)` preserves the old session,
 cancels it through the controlled lifecycle and starts an empty new revision.
 No scans/photos/approvals carry forward. Completed sessions cannot be revised.
-The policy revision service currently requires API integration; its full manager
-configuration wizard remains a release acceptance item.
+The controlled policy revision service is an authenticated manager ORM/RPC API;
+policy forms deliberately reject direct requirement edits after activation.
+Use `revise_requirements(changes, reason)`, then `create_packing_revision(reason)`
+on each affected active session. The service clears final verification, moves
+verified sessions to review, invalidates approvals, and records old/new scope
+facts. A dedicated policy migration wizard is outside this implementation.
 
 Native cancellation preserves all packing rows and appends a cancellation event;
 the active incomplete session becomes cancelled. Original completed evidence is
@@ -159,6 +171,11 @@ Existing scan and evidence histories remain authoritative source records.
 `gt.packing.audit.event` adds a paginated timeline with a session-unique sequence,
 server-generated actor/time, category, result, related facts and reason. Generic
 record creation/write/unlink are denied. Policy history is separately append-only.
+Events cover session/parcel lifecycle, allocation changes, accepted/rejected and
+corrected scans, item review, weight recording/correction/invalidation, uploaded
+and replaced photographs, exception/review/approval/resolution/invalidation,
+verification, completion, snapshot creation, tracking and reasoned amendments.
+Source references reuse detailed histories without duplicating binary data.
 The existing workflow JSON is retained for compatibility; it is not represented
 as backfilled new events. New events begin when the Phase 4 code is installed.
 
@@ -208,8 +225,9 @@ count and verification/completion times with authorized related navigation.
 Use `C:/PycharmProjects/odoo20/.venv/Scripts/python.exe .test/run_phase4.py MODE`.
 Modes: `install`, `target`, `suite`, `browser`, `concurrency`, `upgrade`, `static`,
 `javascript`, `fresh`, `quant`, `shipment-browser`, `release-gate`, `upgrade-clean`,
-`preserve`, `verify`, `environment`, and `cancellation`. Only `gt_pps_phase4_20261204` and
-`gt_pps_phase4_clean_20261204` are used. Concurrency/preservation run on the clean
+`preserve`, `verify`, `environment`, `finish`, `fresh-final`, and `cancellation`.
+Only the disposable `gt_pps_phase4_20261204`, `gt_pps_phase4_clean_20261204`,
+and fresh `gt_pps_phase4_final_20261204` are used. Concurrency/preservation run on the clean
 database separately from native transactional tests. Prior phase databases are not
 upgraded by this runner. Logs, failed attempts and real generated artifacts are
 retained under `.test/`. See `.test/PHASE4_REPORT.md` and traceability for actual
