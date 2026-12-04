@@ -283,12 +283,25 @@ class Dashboard(models.AbstractModel):
         performance = []
         durations = {station.id: avg for station, avg in snapshots._read_group(
             history + [('duration_valid', '=', True)], ['station_id'], ['elapsed_minutes:avg'])}
-        for station, count, parcel_count, duration, required, collected, clean_count in snapshots._read_group(
-                history, ['station_id'], ['__count', 'verified_parcel_count:sum', 'elapsed_minutes:avg', 'required_categories:sum', 'collected_categories:sum', 'clean_shipment:sum']):
-            performance.append({'station': station.display_name, 'warehouse': station.warehouse_id.display_name,
+        by_station = {}
+        for station, count, parcel_count, duration, required, collected, clean_count, approved_count in snapshots._read_group(
+                history, ['station_id'], ['__count', 'verified_parcel_count:sum', 'elapsed_minutes:avg', 'required_categories:sum', 'collected_categories:sum', 'clean_shipment:sum', 'approved_exception_count:sum']):
+            by_station[station.id] = {'station': station.display_name, 'warehouse': station.warehouse_id.display_name,
                 'shipments': count, 'parcels': parcel_count, 'elapsed_minutes': durations.get(station.id),
                 'evidence': 100*collected/required if required else None, 'first_pass': 100*clean_count/count if count else None,
-                'insufficient': count < 30, 'action': self._action(_('Completed shipments'), snapshots._name, history + [('station_id', '=', station.id)])})
+                'approved_exceptions': approved_count, 'accepted_scans': 0, 'rejected_scans': 0, 'open_exceptions': 0,
+                'insufficient': count < 30, 'action': self._action(_('Completed shipments'), snapshots._name, history + [('station_id', '=', station.id)])}
+        def station_row(station):
+            return by_station.setdefault(station.id, {'station': station.display_name, 'warehouse': station.warehouse_id.display_name,
+                'shipments': 0, 'parcels': 0, 'elapsed_minutes': None, 'evidence': None, 'first_pass': None,
+                'approved_exceptions': 0, 'accepted_scans': 0, 'rejected_scans': 0, 'open_exceptions': 0,
+                'insufficient': True, 'action': self._action(_('Completed shipments'), snapshots._name, history + [('station_id', '=', station.id)])})
+        for station, result, count in self.env['gt.packing.scan']._read_group(
+                children(scope) + dated('scanned_at') + [('event_type', '=', 'scan')], ['session_id.station_id', 'result'], ['__count']):
+            station_row(station)[result + '_scans'] = count
+        for station, count in exceptions._read_group(unresolved, ['session_id.station_id'], ['__count']):
+            station_row(station)['open_exceptions'] = count
+        performance = sorted(by_station.values(), key=lambda row: (row['warehouse'], row['station']))
         actions = []
         live_sessions = sessions.search(live)
         missing_items = live_sessions.filtered(lambda s: any(l.product_uom_id.compare(l.expected_qty, l.verified_qty) > 0 for l in s.line_ids))
@@ -366,4 +379,4 @@ class Dashboard(models.AbstractModel):
                 row['action'] = self._action(_('Operator recorded activity'), report._name, domain + [('actor_id', '=', operator.id)])
                 if kind == 'completed':
                     row['elapsed_minutes'] = elapsed
-        return list(rows.values())
+        return sorted(rows.values(), key=lambda row: row['name'])[:100]
