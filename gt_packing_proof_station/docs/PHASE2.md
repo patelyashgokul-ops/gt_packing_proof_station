@@ -40,7 +40,9 @@ Serial moves must use the product UoM and exactly one unit per serial detail.
 
 Other verified APIs: `stock.package`; `stock.lot.name`; picking `carrier_id`/`carrier_tracking_ref`
 from Community `stock_delivery`; `ir.access(operation, domain, group_id)` and relational access domains;
-OWL Component/hooks, action registry, ORM/notification services and router state from installed web.
+The installed frontend is OWL 3: `proxy`, `signal.ref`, writable `computed` models, `useProps`,
+`onMounted`/`onPatched`, explicit `this` template bindings and escaped `t-out` are used. Action
+registry, ORM/notification services and router state come from installed Community web.
 Existing `stock`, `sale_stock`, `delivery`, `stock_delivery`, `mail`, `web` dependencies are retained.
 No Enterprise barcode assets or core/vendor/third-party/unrelated addon source changes are needed.
 
@@ -158,6 +160,8 @@ permissions on this Windows host. From the addon directory, using the project's 
 .test/run_phase2.py suite
 .test/run_phase2.py concurrency
 .test/run_phase2.py browser
+.test/run_phase2.py ui-demo
+.test/run_phase2.py ui-capture
 .test/run_phase2.py preserve
 # Run the suite/module upgrade, then:
 .test/run_phase2.py verify
@@ -175,15 +179,22 @@ Native HttpCase/browser_js tests cover scanner key submission, restored server s
 real accepted response followed by retry. A usable Chromium process is required: a skip is not a pass.
 The browser command fails acceptance when a mandatory test is skipped or undiscovered, even if
 Odoo's own process exits successfully. Set ODOO_BROWSER_BIN to a usable Chromium executable when
-running in another permitted environment. Scanner focus is restored by an OWL post-render effect.
-See `.test/PHASE2_REPORT.md` and `.test/PHASE2_TRACEABILITY.md` for actual results and outstanding
-checks. Historical failures are retained and never counted as passes.
+running in another permitted environment. Scanner focus is restored after DOM patching. Dynamic
+parcel/workstation options use explicit selection bindings to keep the visible selection consistent.
+Audit inspection menus are grouped under Audit Records to keep tablet navigation practical.
+`ui-demo` drives the exact scenario through real keyboard events/RPC, reloads during an uncertain
+accepted request, verifies the original UUID/result and saves browser evidence. `ui-capture` opens
+that committed review session read-only, checks settled desktop/tablet layouts and captures real
+screenshots without changing the ledger. Run fixture creation separately from the native transaction
+suite to avoid conflicts with its uncommitted standard-company/cron configuration fixtures.
+See `.test/PHASE2_REPORT.md` and `.test/PHASE2_TRACEABILITY.md` for actual results. Historical failures
+are retained and never counted as passes.
 
 ## Phase 3 prerequisites and limitations
 
-Resolve the report's incomplete Phase 2 acceptance checks first. Actual browser layout/accessibility,
-scanner focus, refresh and uncertain-response behavior require a successful real browser run; static
-XML/JS checks alone cannot prove them. No real scanner hardware certification is claimed.
+Retain the passing Phase 2 security, concurrency and real-browser checks when extending the workflow.
+Static XML/JS checks alone cannot replace actual scanner-style input, reload and network-retry tests.
+No real scanner hardware certification is claimed; the supported device contract is keyboard input.
 
 Phase 3 must add atomic authorized photo capture/upload and weight evidence using Phase 1's private
 attachment/checksum guards. Bind evidence/reviews to current session/parcel/snapshot facts; invalidate
