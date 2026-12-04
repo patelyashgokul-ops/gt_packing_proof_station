@@ -208,7 +208,7 @@ count and verification/completion times with authorized related navigation.
 Use `C:/PycharmProjects/odoo20/.venv/Scripts/python.exe .test/run_phase4.py MODE`.
 Modes: `install`, `target`, `suite`, `browser`, `concurrency`, `upgrade`, `static`,
 `javascript`, `fresh`, `quant`, `shipment-browser`, `release-gate`, `upgrade-clean`,
-`preserve`, and `verify`. Only `gt_pps_phase4_20261204` and
+`preserve`, `verify`, `environment`, and `cancellation`. Only `gt_pps_phase4_20261204` and
 `gt_pps_phase4_clean_20261204` are used. Concurrency/preservation run on the clean
 database separately from native transactional tests. Prior phase databases are not
 upgraded by this runner. Logs, failed attempts and real generated artifacts are
