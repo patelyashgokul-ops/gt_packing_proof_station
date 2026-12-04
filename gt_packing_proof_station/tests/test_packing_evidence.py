@@ -48,6 +48,14 @@ class TestPackingEvidence(ProofCase):
         self.session.upload_photo(self.box.id, 'other', base64.b64encode(raw).decode(), 'sample-wide.png', 'image/png')
         self.assertEqual(bytes(self.box.evidence_ids.attachment_id.raw), raw)
 
+    def test_safe_stored_extension(self):
+        self.session.upload_photo(self.box.id, 'other', base64.b64encode(self.image()).decode(),
+                                  '../../sample-label.html', 'image/png')
+        evidence = self.box.evidence_ids
+        self.assertEqual(evidence.filename, 'sample-label.png')
+        self.assertEqual(evidence.original_filename, '../../sample-label.html')
+        self.assertEqual(evidence.attachment_id.name, evidence.filename)
+
     def test_T35_T36_required_category(self):
         self.configure(require_open_box_photo=True)
         self.photo('other')

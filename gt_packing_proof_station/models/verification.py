@@ -486,6 +486,8 @@ class Session(models.Model):
                 raise ValidationError(_('A meaningful photograph replacement reason is required.'))
         safe_name = re.sub(r'[^A-Za-z0-9_.-]', '_', str(filename).replace('\\', '/').split('/')[-1])[:100]
         safe_name = safe_name.strip('.') or 'photograph'
+        stem = safe_name.rsplit('.', 1)[0].strip('.') or 'photograph'
+        safe_name = stem[:94] + {'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp'}[mimetype]
         # All relationship creation is atomic, even for an ORM consumer catching errors.
         with self.env.cr.savepoint():
             attachments = self.env['ir.attachment'].sudo().with_context(image_no_postprocess=True)

@@ -72,7 +72,8 @@ corrupt data, mismatched claimed MIME, >10 MiB decoded content, >25 million pixe
 above 16,000 pixels are rejected server-side. Encoded size is checked before decoding; Pillow bomb
 warnings become errors; verification and full decoding are both performed. No new library is needed.
 
-Stored filenames are bounded ASCII basenames, never filesystem paths. The original filename is
+Stored filenames are bounded ASCII basenames with the validated image format's extension, never
+filesystem paths or an executable/HTML download extension. The original filename is
 retained as text. Original validated bytes are stored with supported `image_no_postprocess=True`
 to avoid Odoo's normal image resizing. EXIF/metadata are retained in those private original bytes.
 A separate JPEG thumbnail (maximum 320 × 320) is generated with Pillow for previews; it is explicitly
