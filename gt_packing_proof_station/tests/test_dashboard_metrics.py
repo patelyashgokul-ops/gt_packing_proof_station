@@ -36,7 +36,7 @@ class TestDashboardMetrics(DashboardCase):
         self.assertEqual(snapshot.parcel_count, 2)
 
     def test_T07_open_exceptions(self):
-        self.scan('UNRECOGNIZED')
+        self.session.review_items()
         self.assert_drilldown('exceptions')
         self.assertGreater(self.metric('exceptions')['value'], 0)
 

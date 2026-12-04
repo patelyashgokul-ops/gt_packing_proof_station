@@ -19,9 +19,9 @@ class TestDashboardSecurity(DashboardCase):
                 getattr(self.dashboard.with_user(self.operator), method)({})
 
     def test_T25_native_stock_rule_is_respected(self):
-        rule = self.env['ir.rule'].create({'name': 'Phase5 test hidden delivery',
+        rule = self.env['ir.access'].create({'name': 'Phase5 test hidden delivery',
             'model_id': self.env['ir.model']._get_id('stock.picking'),
-            'domain_force': "[('id','!=',%s)]" % self.picking.id})
+            'operation': 'r', 'domain': "[('id','!=',%s)]" % self.picking.id})
         try:
             data = self.dashboard_data()
             self.assertEqual(next(k['value'] for k in data['kpis'] if k['key'] == 'packing'), 0)
@@ -32,17 +32,18 @@ class TestDashboardSecurity(DashboardCase):
     def test_T42_recent_respects_record_rules(self):
         self.verify()
         self.complete()
-        rule = self.env['ir.rule'].create({'name': 'Phase5 hidden completed delivery',
+        rule = self.env['ir.access'].create({'name': 'Phase5 hidden completed delivery',
             'model_id': self.env['ir.model']._get_id('stock.picking'),
-            'domain_force': "[('id','!=',%s)]" % self.picking.id})
+            'operation': 'r', 'domain': "[('id','!=',%s)]" % self.picking.id})
         try:
             self.assertFalse(self.dashboard_data()['recent'])
         finally:
             rule.unlink()
 
     def test_T56_no_dashboard_mutation(self):
+        before = self.picking.state
         self.dashboard_data()
-        self.assertEqual(self.picking.state, 'confirmed')
+        self.assertEqual(self.picking.state, before)
         self.assertEqual(self.session.state, 'packing')
 
     def test_forged_parameters(self):
