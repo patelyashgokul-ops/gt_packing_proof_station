@@ -173,6 +173,9 @@ hashes audit rows and any existing image bytes before/after upgrades, including 
 
 Native HttpCase/browser_js tests cover scanner key submission, restored server state and losing a
 real accepted response followed by retry. A usable Chromium process is required: a skip is not a pass.
+The browser command fails acceptance when a mandatory test is skipped or undiscovered, even if
+Odoo's own process exits successfully. Set ODOO_BROWSER_BIN to a usable Chromium executable when
+running in another permitted environment. Scanner focus is restored by an OWL post-render effect.
 See `.test/PHASE2_REPORT.md` and `.test/PHASE2_TRACEABILITY.md` for actual results and outstanding
 checks. Historical failures are retained and never counted as passes.
 
