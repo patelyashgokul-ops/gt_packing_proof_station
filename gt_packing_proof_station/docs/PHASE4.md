@@ -30,8 +30,10 @@ picked if none was picked, then decides whether to return a backorder wizard.
 That method filters picked moves/details, splits unfinished demand through
 `stock.move._create_backorder()`, calls `stock.move.line._action_done()` (quant
 updates), writes move completion, and creates the native backorder picking.
-The addon checks packing **before** this splitting and finalizes **after** the
-native method returns successfully. A post-completion comparison also checks
+The addon checks packing **before** this splitting. Delivery validation buffers
+captured proof until the full native picking method returns successfully with
+`date_done`, then finalizes. Direct full-shipment move completion finalizes after
+the native move method succeeds. A post-completion comparison also checks
 the completed native detail identities and quantities before snapshot insertion.
 No custom method creates backorders, edits quants, or recursively validates.
 
@@ -93,7 +95,8 @@ the policy row; completion takes a policy share lock after picking/session locks
 Repeatable-read serialization failures require the usual **whole transaction**
 retry. No business method commits. ContextVar scopes always unwind in `finally`.
 
-A savepoint contains native move completion and custom finalization. A failed
+A savepoint contains the full native picking completion and custom finalization;
+direct move completion also has its own savepoint. A failed
 native operation or snapshot insertion rolls back both. Database uniqueness on
 session and picking prevents duplicate authoritative snapshots. Retry/duplicate
 validation cannot generate a second snapshot. Report rendering is separate from
@@ -204,7 +207,10 @@ count and verification/completion times with authorized related navigation.
 
 Use `C:/PycharmProjects/odoo20/.venv/Scripts/python.exe .test/run_phase4.py MODE`.
 Modes: `install`, `target`, `suite`, `browser`, `concurrency`, `upgrade`, `static`,
-`javascript`. Only `gt_pps_phase4_20261204` is used. Prior phase databases are not
+`javascript`, `fresh`, `quant`, `shipment-browser`, `release-gate`, `upgrade-clean`,
+`preserve`, and `verify`. Only `gt_pps_phase4_20261204` and
+`gt_pps_phase4_clean_20261204` are used. Concurrency/preservation run on the clean
+database separately from native transactional tests. Prior phase databases are not
 upgraded by this runner. Logs, failed attempts and real generated artifacts are
 retained under `.test/`. See `.test/PHASE4_REPORT.md` and traceability for actual
 executed counts and outstanding acceptance; the presence of a test is not a pass.
