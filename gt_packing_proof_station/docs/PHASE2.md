@@ -138,11 +138,14 @@ Responsive white/theme-compatible surfaces and large controls support desktop/ta
 USB/Bluetooth keyboard-wedge scanners and manual typing use the focused input/Enter. Repeated
 keydown events and simultaneous submissions are guarded. There is no global keyboard capture.
 Supported Odoo ORM, notifications, action registry and router APIs handle navigation/network state.
-After uncertain scan RPC failure, the original in-memory UUID/payload is retained; delivery selection
+After uncertain scan RPC failure, the original UUID/payload is retained; delivery selection
 is locked until retry. A new logical scan is never submitted automatically. Server quantities/session
-selection restore from the URL on a fresh page load. Browser storage is not a ledger. An uncertain
-request is not persisted across browser close/refresh: inspect the restored server history before a
-new intentional scan. Business-error responses roll back the transaction and release the pending input.
+selection restore from the URL on a fresh page load. Browser storage is not a ledger: tab sessionStorage
+holds only the pending request envelope, scoped by authenticated user/session, to preserve its UUID
+across refresh. It never supplies quantities or acceptance. Closing the tab can discard that envelope;
+inspect the restored server history before a new intentional scan. If tab storage is unavailable,
+the client warns the operator to keep the page open until the request is acknowledged.
+Business-error responses roll back the transaction and release the pending input.
 
 ## Tests and reproducibility
 

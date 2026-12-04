@@ -4,6 +4,7 @@ import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { router } from "@web/core/browser/router";
 import { _t } from "@web/core/l10n/translation";
+import { user } from "@web/core/user";
 
 export class PackingStation extends Component {
     static template = "gt_packing_proof_station.Station";
@@ -20,7 +21,16 @@ export class PackingStation extends Component {
             this.state.station = String(this.state.stations[0]?.id || "");
             const id = this.props.action.params?.session_id || Number(router.current.packing_session_id);
             if (id) {
-                await this.run(async () => this.setSession(await this.call("station_state", [], id)));
+                await this.run(async () => {
+                    this.setSession(await this.call("station_state", [], id));
+                    try {
+                        const saved = JSON.parse(window.sessionStorage.getItem(this.pendingKey(id)) || "null");
+                        if (saved?.session === id && Array.isArray(saved.args) && saved.args.length === 9) {
+                            this.state.pending = saved;
+                            this.state.message = _t("An unacknowledged request was restored. Retry the original request to obtain its server result.");
+                        }
+                    } catch { /* Server state remains authoritative if tab storage is unavailable. */ }
+                });
             }
         });
     }
@@ -63,6 +73,15 @@ export class PackingStation extends Component {
         this.focus();
     }
     focus() { this.input.el?.focus(); }
+    pendingKey(id) { return `gt_packing_pending.${user.userId}.${id}`; }
+    storePending(pending, id = pending?.session) {
+        try {
+            if (pending) { window.sessionStorage.setItem(this.pendingKey(id), JSON.stringify(pending)); }
+            else { window.sessionStorage.removeItem(this.pendingKey(id)); }
+        } catch {
+            this.notification.add(_t("Tab storage is unavailable. Keep this page open until any pending scan is acknowledged."), { type: "warning" });
+        }
+    }
     onScanKeydown(event) {
         if (event.key === "Enter") {
             event.preventDefault();
@@ -77,6 +96,7 @@ export class PackingStation extends Component {
                 args: [Number(this.state.parcel), this.state.barcode, crypto.randomUUID(),
                     Number(this.state.quantity), this.state.lot, false,
                     Number(this.state.manualProduct) || false, manual ? "manual" : "scan", this.state.reason] };
+            this.storePending(this.state.pending);
         }
         await this.run(async () => {
             const pending = this.state.pending;
@@ -85,11 +105,13 @@ export class PackingStation extends Component {
                 result = await this.call("process_barcode", pending.args, pending.session);
             } catch (error) {
                 if (["odoo.exceptions.AccessError", "odoo.exceptions.ValidationError"].includes(error.data?.name)) {
+                    this.storePending(null, pending.session);
                     this.state.pending = null; // Explicit business error rolls the server transaction back.
                 }
                 throw error;
             }
             this.state.pending = null;
+            this.storePending(null, pending.session);
             if (this.state.session.id !== pending.session) { return; }
             this.state.message = result.message;
             this.state.success = result.accepted;
