@@ -36,6 +36,10 @@ class TestProofDeliveryGuard(ProofCase):
         snapshot = self.session.shipment_snapshot_ids
         self.assertEqual(snapshot.content['parcels'][0]['weight_result'], 'mismatch')
         self.assertEqual(snapshot.approved_exception_count, 1)
+        from odoo.exceptions import AccessError
+        with self.assertRaises(AccessError):
+            exception.write({'resolution_reason': 'Rewrite completed approval'})
+
 
     def test_T10_invalidated_weight_approval(self):
         self.measure(1.8)

@@ -6,6 +6,16 @@ from .completion_common import CompletionCase
 
 @tagged('post_install', '-at_install', 'phase4')
 class TestStockCompletion(CompletionCase):
+    def test_T16_native_stock_failure(self):
+        self.verify()
+        with patch.object(type(self.move), '_check_quantity', side_effect=ValidationError('Native stock rule rejected completion')):
+            with self.assertRaisesRegex(ValidationError, 'Native stock rule'):
+                self.picking.with_context(skip_backorder=True).button_validate()
+        self.env.invalidate_all()
+        self.assertNotEqual(self.picking.state, 'done')
+        self.assertEqual(self.session.state, 'verified')
+        self.assertFalse(self.session.shipment_snapshot_ids)
+
     def test_T72_direct_move_completion_blocked(self):
         self.move.picked = True
         with self.assertRaises(ValidationError):

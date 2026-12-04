@@ -5,6 +5,17 @@ from .completion_common import CompletionCase
 
 @tagged('post_install', '-at_install', 'phase4')
 class TestDeliveryGuard(CompletionCase):
+    def test_T06_T32_missing_reversed_quantity(self):
+        from odoo import fields
+        from ..models.workflow import update
+        from ..models.foundation import fingerprint
+        event = self.scan()['event_ids'][0]
+        self.session.correct_scan(event, 'Remove scan recorded on wrong parcel')
+        update(self.session, {'state': 'verified', 'item_reviewed_at': fields.Datetime.now(),
+            'final_fingerprint': fingerprint(self.session._verification_facts())})
+        with self.assertRaisesRegex(ValidationError, 'required 2'):
+            self.picking.with_context(skip_backorder=True).button_validate()
+
     def test_T01_unconfigured_delivery(self):
         operation = self.operation.copy({'name': 'Unconfigured delivery'})
         picking, move = self.new_delivery(operation)
