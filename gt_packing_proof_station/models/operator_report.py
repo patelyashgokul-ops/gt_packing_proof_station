@@ -19,7 +19,7 @@ class OperatorActivity(models.Model):
     event_at = fields.Datetime(readonly=True)
     event_kind = fields.Selection([(key, label) for key, label in [
         ('started', 'Session started'), ('verified', 'Session verified'), ('completed', 'Shipment completed (owner)'),
-        ('accepted', 'Accepted scan'), ('rejected', 'Rejected scan'), ('correction', 'Scan correction'),
+        ('accepted', 'Accepted scan'), ('rejected', 'Rejected scan'), ('correction', 'Packing correction'),
         ('measurement', 'Recorded weight measurement'), ('photo', 'Photograph uploaded')]], readonly=True)
     event_count = fields.Integer(readonly=True)
     elapsed_minutes = fields.Float(readonly=True, aggregator=None, string='Elapsed session minutes (includes delays)')
@@ -33,6 +33,8 @@ class OperatorActivity(models.Model):
             (4, 'gt_packing_scan', 'r.session_id', 'r.operator_id', 'r.scanned_at', "CASE WHEN r.event_type = 'reversal' THEN 'correction' ELSE r.result END", 'NULL::double precision', 'TRUE'),
             (5, 'gt_packing_weight', 'r.session_id', 'r.measured_by', 'r.measured_at', "'measurement'", 'NULL::double precision', 'r.measured_at IS NOT NULL'),
             (6, 'gt_packing_evidence', 'r.session_id', 'r.uploaded_by', 'r.uploaded_at', "'photo'", 'NULL::double precision', 'TRUE'),
+            (7, 'gt_packing_weight', 'r.session_id', 'r.measured_by', 'r.measured_at', "'correction'", 'NULL::double precision', "r.correction_reason IS NOT NULL AND r.measured_at IS NOT NULL AND EXISTS (SELECT 1 FROM gt_packing_weight previous WHERE previous.id = r.superseded_id AND previous.measured_at IS NOT NULL)"),
+            (8, 'gt_packing_evidence', 'r.session_id', 'r.uploaded_by', 'r.uploaded_at', "'correction'", 'NULL::double precision', 'r.superseded_id IS NOT NULL'),
         ]
         parts = []
         for tag, table, session, actor, timestamp, kind, duration, condition in definitions:

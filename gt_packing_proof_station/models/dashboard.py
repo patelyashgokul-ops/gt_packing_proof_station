@@ -35,12 +35,19 @@ class SnapshotAnalytics(models.Model):
     weight_missing = fields.Integer(compute='_analytics', store=True)
     weight_exception = fields.Integer(compute='_analytics', store=True)
     verified_parcel_count = fields.Integer(compute='_analytics', store=True)
+    analytics_version = fields.Integer(compute='_analytics', store=True, aggregator=None)
 
     @api.depends('content')
     def _analytics(self):
         bad_deliveries = {picking.id for picking, in self.env['gt.packing.scan']._read_group([
             ('session_id.picking_id', 'in', self.picking_id.ids),
             '|', ('result', '=', 'rejected'), ('event_type', '=', 'reversal')], ['session_id.picking_id'], [])}
+        for model, domain in [
+            ('gt.packing.audit.event', ['|', ('result', '=', 'rejected'), ('event_type', 'in', ['photo_replaced', 'session_reopened', 'exception_rejected'])]),
+            ('gt.packing.weight', [('correction_reason', '!=', False), ('superseded_id.measured_at', '!=', False)]),
+            ('gt.packing.exception', [('exception_type', 'in', ['missing_quantity', 'delivery_changed'])])]:
+            bad_deliveries.update(picking.id for picking, in self.env[model]._read_group(
+                [('session_id.picking_id', 'in', self.picking_id.ids)] + domain, ['session_id.picking_id'], []))
         for record in self:
             payload = record.content or {}
             policy = payload.get('policy', {})
@@ -52,6 +59,7 @@ class SnapshotAnalytics(models.Model):
             record.duration_valid = duration is not None
             record.elapsed_minutes = duration or 0
             record.verified_parcel_count = len(parcels)
+            record.analytics_version = 1
             # Include corrections/rejections in all revisions of this delivery.
             record.clean_shipment = int(record.picking_id.id not in bad_deliveries)
             record.required_categories = len(required) * len(parcels)
@@ -219,7 +227,7 @@ class Dashboard(models.AbstractModel):
         clean = snapshots.search_count(history + [('clean_shipment', '=', True)])
         approved = snapshots.search_count(history + [('approved_exception_count', '>', 0)])
         average = snapshots._read_group(history + [('duration_valid', '=', True)], [], ['elapsed_minutes:avg'])[0][0]
-        card('accuracy', _('Packing Accuracy Rate'), snapshots._name, history + [('clean_shipment', '=', True)], _('Completed deliveries with no recorded rejected scan or correction in any packing revision / completed deliveries. This is not independently verified customer delivery accuracy.'), True, 100*clean/total if total else None, '%')
+        card('accuracy', _('Packing Accuracy Rate'), snapshots._name, history + [('clean_shipment', '=', True)], _('Completed deliveries without a recorded rejected scan or review decision, scan correction, reweigh correction, photo replacement, reopened verification, failed item review or stale-delivery incident in any revision / completed deliveries. Initial measurements and pending photo collection are not corrections. This is not independently verified customer delivery accuracy.'), True, 100*clean/total if total else None, '%')
         card('duration', _('Average Packing Duration'), snapshots._name, history + [('duration_valid', '=', True)], _('Mean start-to-final-verification elapsed minutes for completed shipments with valid nonnegative durations. Includes interruptions and review delays; not labor time.'), True, average if average is not False else None, 'min')
         card('exception_rate', _('Approved Exception Rate'), snapshots._name, history + [('approved_exception_count', '>', 0)], _('Completed deliveries with at least one approved exception / completed deliveries.'), True, 100*approved/total if total else None, '%')
         breakdown = [{'category': category, 'state': state, 'count': count, 'hard': category not in SOFT,
