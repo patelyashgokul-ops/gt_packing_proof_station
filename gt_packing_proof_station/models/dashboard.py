@@ -28,6 +28,9 @@ class SnapshotAnalytics(models.Model):
 
     @api.depends('content')
     def _analytics(self):
+        bad_deliveries = {picking.id for picking, in self.env['gt.packing.scan']._read_group([
+            ('session_id.picking_id', 'in', self.picking_id.ids),
+            '|', ('result', '=', 'rejected'), ('event_type', '=', 'reversal')], ['session_id.picking_id'], [])}
         for record in self:
             payload = record.content or {}
             policy = payload.get('policy', {})
@@ -40,9 +43,7 @@ class SnapshotAnalytics(models.Model):
             record.duration_valid = duration >= 0
             record.elapsed_minutes = max(duration, 0)
             # Include corrections/rejections in all revisions of this delivery.
-            record.clean_shipment = not self.env['gt.packing.scan'].search_count([
-                ('session_id.picking_id', '=', record.picking_id.id),
-                '|', ('result', '=', 'rejected'), ('event_type', '=', 'reversal')])
+            record.clean_shipment = int(record.picking_id.id not in bad_deliveries)
             record.required_categories = len(required) * len(parcels)
             record.collected_categories = len(collected)
             weights = [p for p in payload.get('parcels', []) if p['id'] in parcels and policy.get('require_weight_check')]
@@ -178,14 +179,15 @@ class Dashboard(models.AbstractModel):
                 weight['measured'].append(parcel.id)
             if not policy.get('require_weight_check'):
                 status = 'not_required'
-            elif not measurement or not session._weight_current(parcel) or not measurement.measured_at:
+            elif not measurement or not session._weight_current(parcel):
                 status = 'pending'
                 if measurement and not session._weight_current(parcel):
                     weight['invalidated'].append(parcel.id)
             elif approved.filtered(lambda e: e.exception_type in ('missing_product_weight', 'weight_mismatch')):
                 status = 'exception'
             else:
-                status = {'passed': 'passed', 'mismatch': 'mismatch', 'missing': 'missing'}[measurement.outcome]
+                status = 'missing' if measurement.outcome == 'missing' else (
+                    'pending' if not measurement.measured_at else measurement.outcome)
             weight[status].append(parcel.id)
             required = {c for c in CATEGORIES if policy.get('require_%s_photo' % c)}
             collected = set(parcel.evidence_ids.filtered(lambda e: e.active and e.byte_size > 0).mapped('evidence_type')) & required
@@ -218,10 +220,12 @@ class Dashboard(models.AbstractModel):
                  'completed_at': fields.Datetime.to_string(r.completed_at), 'picking_id': r.picking_id.id,
                  'session_id': r.session_id.id} for r in recent]
         performance = []
+        durations = {station.id: avg for station, avg in snapshots._read_group(
+            history + [('duration_valid', '=', True)], ['station_id'], ['elapsed_minutes:avg'])}
         for station, count, parcel_count, duration, required, collected, clean_count in snapshots._read_group(
                 history, ['station_id'], ['__count', 'parcel_count:sum', 'elapsed_minutes:avg', 'required_categories:sum', 'collected_categories:sum', 'clean_shipment:sum']):
             performance.append({'station': station.display_name, 'warehouse': station.warehouse_id.display_name,
-                'shipments': count, 'parcels': parcel_count, 'elapsed_minutes': duration,
+                'shipments': count, 'parcels': parcel_count, 'elapsed_minutes': durations.get(station.id),
                 'evidence': 100*collected/required if required else None, 'first_pass': 100*clean_count/count if count else None,
                 'insufficient': count < 30, 'action': self._action(_('Completed shipments'), snapshots._name, history + [('station_id', '=', station.id)])})
         actions = []

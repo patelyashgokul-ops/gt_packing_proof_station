@@ -1,0 +1,21 @@
+from .completion_common import CompletionCase
+
+
+class DashboardCase(CompletionCase):
+    def setUp(self):
+        super().setUp()
+        self.dashboard = self.env['gt.packing.dashboard'].with_user(self.manager)
+        self.filters = {'company_id': self.company.id, 'station_id': self.station.id, 'period': 'today'}
+
+    def data(self, **values):
+        return self.dashboard.get_dashboard(dict(self.filters, **values))
+
+    def metric(self, key, **values):
+        return next(k for k in self.data(**values)['kpis'] if k['key'] == key)
+
+    def assert_drilldown(self, key):
+        metric = self.metric(key)
+        action = metric['action']
+        count = self.env[action['res_model']].with_user(self.manager).search_count(action['domain'])
+        self.assertEqual(metric['value'], count)
+
