@@ -8,6 +8,23 @@ from .completion_common import CompletionCase
 
 @tagged('post_install', '-at_install', 'phase4')
 class TestPhase4Acceptance(CompletionCase):
+    def test_evidence_storage_failure_cannot_complete_stock(self):
+        import base64
+        from .proof_common import ProofCase
+        self.scan()
+        self.scan()
+        self.session.review_items()
+        self.session.upload_photo(self.box.id, 'other', base64.b64encode(ProofCase.image()).decode(),
+            'GENERATED-integrity.png', 'image/png')
+        self.session.complete_verification()
+        with patch.object(type(self.env['ir.attachment']), '_file_read', return_value=b''):
+            with self.assertRaisesRegex(ValidationError, 'photograph integrity'):
+                self.picking.with_context(skip_backorder=True).button_validate()
+        self.env.invalidate_all()
+        self.assertEqual(self.session.state, 'verified')
+        self.assertNotEqual(self.picking.state, 'done')
+        self.assertFalse(self.session.shipment_snapshot_ids)
+
     def test_T29_final_uom_mismatch(self):
         self.verify()
         with self.assertRaises(UserError):

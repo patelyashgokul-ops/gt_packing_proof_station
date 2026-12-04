@@ -55,6 +55,40 @@ class TestReportSecurity(CompletionCase):
 
 @tagged('post_install', '-at_install', 'phase4')
 class TestShipmentHttp(CompletionCase, HttpCase):
+    def test_cross_company_direct_pdf_http(self):
+        import json
+        from urllib.parse import quote
+        self.verify()
+        snapshot = self.complete()
+        self.manager.company_ids = [(4, self.company2.id)]
+        self.session = None
+        self.authenticate(self.manager.login, self.manager.login)
+        response = self.url_open('/report/pdf/gt_packing_proof_station.shipment_evidence/%s?context=%s' %
+            (snapshot.id, quote(json.dumps({'allowed_company_ids': [self.company2.id]}))))
+        self.assertNotEqual(response.status_code, 200)
+        self.assertFalse(response.content.startswith(b'%PDF-'))
+
+    def test_mixed_record_direct_pdf_http(self):
+        import uuid
+        self.verify()
+        visible = self.complete()
+        picking, move = self.new_delivery()
+        station = self.station.copy({'code': 'HTTP-HIDDEN', 'authorized_user_ids': [(6, 0, self.manager.ids)]})
+        service = self.service.with_user(self.manager)
+        record = service.browse(service.start_packing(picking.id, station.id)['id'])
+        record.parcel_action('create', reference='Restricted parcel')
+        for i in range(2):
+            record.process_barcode(record.parcel_ids.id, self.products[0].barcode, str(uuid.uuid4()))
+        record.review_items()
+        record.complete_verification()
+        picking.with_context(skip_backorder=True).button_validate()
+        hidden = picking.packing_completed_snapshot_ids
+        self.session = None
+        self.authenticate(self.operator.login, self.operator.login)
+        response = self.url_open('/report/pdf/gt_packing_proof_station.shipment_evidence/%s,%s' % (visible.id, hidden.id))
+        self.assertNotEqual(response.status_code, 200)
+        self.assertFalse(response.content.startswith(b'%PDF-'))
+
     def test_T62_direct_http_report_rejected(self):
         self.verify()
         snapshot = self.complete()
