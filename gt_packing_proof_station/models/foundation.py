@@ -298,12 +298,16 @@ class Line(models.Model):
 
     @api.constrains('expected_qty','verified_qty','stock_move_id','stock_move_line_id','product_id','product_uom_id','lot_id','tracking_snapshot','unit_weight_snapshot')
     def _quantities(self):
+        peers_by_key = {}
+        for peer in self.search([('session_id', 'in', self.session_id.ids), ('stock_move_id', 'in', self.stock_move_id.ids)]):
+            key = (peer.session_id.id, peer.stock_move_id.id)
+            peers_by_key[key] = peers_by_key.get(key, self.browse()) | peer
         for r in self:
             finite([r.expected_qty,r.verified_qty,r.unit_weight_snapshot])
             if r.product_uom_id.compare(r.expected_qty, r.stock_move_id.product_uom_qty) > 0 or r.product_uom_id.compare(r.verified_qty, r.expected_qty) > 0 or r.stock_move_id.picking_id != r.session_id.picking_id or r.product_id != r.stock_move_id.product_id or r.product_uom_id != r.stock_move_id.uom_id:
                 raise ValidationError(_('Invalid requirement identity or quantity.'))
             r._normalized_qty(r.expected_qty)
-            peers = self.search([('session_id','=',r.session_id.id),('stock_move_id','=',r.stock_move_id.id)])
+            peers = peers_by_key.get((r.session_id.id, r.stock_move_id.id), self.browse())
             if r.product_uom_id.compare(sum(peers.mapped('expected_qty')), r.stock_move_id.product_uom_qty) > 0 or (peers.filtered('stock_move_line_id') and peers.filtered(lambda x: not x.stock_move_line_id)):
                 raise ValidationError(_('Requirements duplicate delivery demand.'))
             if r.tracking_snapshot == 'serial' and r.expected_qty > 1:
