@@ -12,7 +12,21 @@ _logger = logging.getLogger(__name__)
 class TestBusinessDemo(WorkflowCase):
     def test_required_demonstration(self):
         self.session.with_user(self.manager).cancel_session('Prepare reproducible demonstration')
-        self.picking.name = 'WH/OUT/00052'
+        # Isolated company keeps the required reference reproducible after committed race fixtures
+        # have advanced the main warehouse's ordinary delivery sequence.
+        self.operator.company_ids = [(4, self.company2.id)]
+        self.service = self.service.with_context(allowed_company_ids=[self.company.id, self.company2.id])
+        self.station = self.env['gt.packing.station'].create({'name': 'Demonstration station', 'code': 'DEMO52',
+            'company_id': self.company2.id, 'warehouse_id': self.warehouse2.id,
+            'authorized_user_ids': [(6, 0, self.operator.ids)],
+            'operation_type_ids': [(6, 0, self.warehouse2.out_type_id.ids)]})
+        self.picking = self.env['stock.picking'].create({'name': 'WH/OUT/00052', 'company_id': self.company2.id,
+            'picking_type_id': self.warehouse2.out_type_id.id, 'location_id': self.warehouse2.lot_stock_id.id,
+            'location_dest_id': self.env.ref('stock.stock_location_customers').id})
+        self.move = self.env['stock.move'].create({'product_id': self.products[0].id, 'product_uom_qty': 1,
+            'uom_id': self.products[0].uom_id.id, 'picking_id': self.picking.id,
+            'location_id': self.picking.location_id.id, 'location_dest_id': self.picking.location_dest_id.id})
+        self.picking.action_confirm()
         self.picking.partner_id = self.env['res.partner'].create({'name': 'Global Electronics'})
         self.products[0].name = 'Wireless Headphones'
         self.products[1].name = 'Charging Cable'
