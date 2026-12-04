@@ -157,3 +157,29 @@ return a validation error without creating another relationship.
 See `.test/PHASE3_REPORT.md`, `.test/PHASE3_TRACEABILITY.md` and captured logs for actual execution
 results, limitations and the phase decision. Static checks do not substitute for HTTP, browser,
 multi-company, concurrency, fresh-install or upgrade checks.
+
+## Reproducible validation
+
+From the addon directory, use `C:/PycharmProjects/odoo20/.venv/Scripts/python.exe` to run
+`.test/run_phase3.py` with the following modes:
+
+| Mode | Scope |
+|---|---|
+| install | Initial empty `gt_pps_phase3_20261204` installation |
+| fresh | Independent initial empty `gt_pps_phase3_clean_20261204` installation |
+| target / focus / weight | Targeted native tests; weight includes exact pound and fractional allocation cases |
+| suite | Full backend addon regression, including HTTP and multi-company tests |
+| final-check | Phase 3 and existing session lifecycle regression after final lifecycle changes |
+| browser | All six native browser tests; acceptance fails on skipped or undiscovered tests |
+| concurrency | Sixteen committed independent-cursor races on the clean database |
+| ui-demo | Real two-parcel Playwright demonstration on the clean database, using generated sample images |
+| environment | Read-only installed schema, Community, unit, image codec and isolation checks |
+| preserve | Commit sample proof and record all audit-row/image hashes on the clean database |
+| upgrade-clean | Upgrade that populated clean database |
+| verify | Compare audit-row and stored-image hashes after the upgrade |
+| static | Python/XML/manifest checks; also run `node --check static/src/station.js` |
+
+Install commands do not drop databases. The fresh-install evidence records their original empty
+database runs. Browser automation uses the installed headless Microsoft Edge and native Odoo
+HttpCase; camera hardware is not certified. Race fixtures and preservation fixtures commit only
+to the named disposable test databases. Business methods never commit partial transactions.
