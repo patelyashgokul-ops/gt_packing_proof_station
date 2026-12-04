@@ -1,3 +1,5 @@
 from . import test_foundation, test_security, test_multicompany
 from . import test_integrity
 from . import test_http
+from . import test_session_workflow, test_barcode_scanning, test_parcel_allocation
+from . import test_tracking_verification, test_scan_corrections, test_packing_security

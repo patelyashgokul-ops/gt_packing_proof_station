@@ -70,17 +70,28 @@ export class PackingStation extends Component {
             this.state.pending = { session: this.state.session.id,
                 args: [Number(this.state.parcel), this.state.barcode, crypto.randomUUID(),
                     Number(this.state.quantity), this.state.lot, false,
-                    manual ? Number(this.state.manualProduct) : false, manual ? "manual" : "scan", this.state.reason] };
+                    Number(this.state.manualProduct) || false, manual ? "manual" : "scan", this.state.reason] };
         }
         await this.run(async () => {
             const pending = this.state.pending;
-            const result = await this.call("process_barcode", pending.args, pending.session);
+            let result;
+            try {
+                result = await this.call("process_barcode", pending.args, pending.session);
+            } catch (error) {
+                if (["odoo.exceptions.AccessError", "odoo.exceptions.ValidationError"].includes(error.data?.name)) {
+                    this.state.pending = null; // Explicit business error rolls the server transaction back.
+                }
+                throw error;
+            }
             this.state.pending = null;
             if (this.state.session.id !== pending.session) { return; }
             this.state.message = result.message;
             this.state.success = result.accepted;
-            this.state.barcode = "";
-            this.state.lot = "";
+            if (!["lot_mismatch", "serial_mismatch", "ambiguous_barcode"].includes(result.code)) {
+                this.state.barcode = "";
+                this.state.lot = "";
+                this.state.manualProduct = "";
+            }
             this.setSession(await this.call("station_state"));
         });
         this.focus();
