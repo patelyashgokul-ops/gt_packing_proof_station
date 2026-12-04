@@ -352,6 +352,16 @@ class Session(models.Model):
         self._invalidate_parcels(parcels, reason)
         return self.station_state()
 
+    def process_barcode(self, parcel_id, barcode, request_uuid, quantity=1, lot_code='',
+                        uom_id=False, product_id=False, method='scan', reason=''):
+        result = super().process_barcode(parcel_id, barcode, request_uuid, quantity, lot_code,
+                                         uom_id, product_id, method, reason)
+        if result.get('accepted'):
+            parcel = self._parcel(parcel_id)
+            if parcel.current_weight_id and not self._weight_current(parcel):
+                self._invalidate_parcels(parcel, _('Accepted parcel contents changed.'))
+        return result
+
     def upload_photo(self, parcel_id, category, encoded, filename, mimetype, notes='', replace_id=False, reason=''):
         self._lock()
         self._editable_proof()
@@ -433,7 +443,6 @@ class Session(models.Model):
             active = parcel.evidence_ids.filtered('active')
             # The evidence IDs/checksums tie approvals to this exact active evidence set.
             base = {'parcel': parcel.id, 'revision': self.revision, 'contents': contents, 'policy': policy,
-                    'evidence': [(e.id, e.evidence_type, e.content_checksum) for e in active.sorted('id')],
                     'weight': parcel.current_weight_id.id, 'tare': parcel.packaging_weight_kg}
             if policy.get('require_weight_check'):
                 _, missing = self._totals(parcel)
@@ -446,7 +455,8 @@ class Session(models.Model):
                           parcel.current_weight_id.variance_percent)))
             for category in CATEGORIES[:3]:
                 if policy.get('require_%s_photo' % category) and not active.filtered(lambda e: e.evidence_type == category):
-                    requirements.append(('missing_photo', parcel, category, dict(base, category=category),
+                    requirements.append(('missing_photo', parcel, category, dict(base, category=category,
+                        evidence=[(e.id, e.evidence_type, e.content_checksum) for e in active.sorted('id')]),
                         _('Required %s photograph missing.', category.replace('_', ' '))))
         return requirements
 
