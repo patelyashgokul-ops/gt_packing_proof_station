@@ -86,9 +86,10 @@
         <div t-foreach="s.exceptions" t-as="exception" t-key="exception.id" class="border-bottom py-3">
           <strong><t t-out="exception.type"/> · <t t-out="exception.parcel"/></strong><p><t t-out="exception.description"/></p><p><t t-out="exception.severity"/> · <strong t-out="exception.state"/></p>
           <div t-if="['packing','review'].includes(s.state) &amp;&amp; ['open','under_review','rejected'].includes(exception.state)" class="d-flex flex-wrap gap-2">
-            <button t-if="exception.eligible" class="btn btn-outline-primary" t-att-disabled="this.locked || !this.state.reason" t-on-click="() =&gt; this.exceptionAction(exception,'request')">Request Exception Review</button>
-            <button t-if="s.can_manage &amp;&amp; exception.eligible" class="btn btn-warning" t-att-disabled="this.locked || !this.state.reason" t-on-click="() =&gt; this.exceptionAction(exception,'approve')">Approve specific exception</button>
-            <button t-if="s.can_manage &amp;&amp; exception.eligible" class="btn btn-outline-danger" t-att-disabled="this.locked || !this.state.reason" t-on-click="() =&gt; this.exceptionAction(exception,'reject')">Reject request</button>
+            <button t-if="exception.reviewable" class="btn btn-outline-primary" t-att-disabled="this.locked || !this.state.reason" t-on-click="() =&gt; this.exceptionAction(exception,'request')">Request Exception Review</button>
+            <button t-if="s.can_supervise &amp;&amp; exception.reviewable" class="btn btn-outline-secondary" t-att-disabled="this.locked || !this.state.reason" t-on-click="() =&gt; this.exceptionAction(exception,'return')">Return for correction</button>
+            <button t-if="s.can_manage &amp;&amp; exception.eligible &amp;&amp; !s.changed" class="btn btn-warning" t-att-disabled="this.locked || !this.state.reason" t-on-click="() =&gt; this.exceptionAction(exception,'approve')">Approve specific exception</button>
+            <button t-if="s.can_manage &amp;&amp; exception.reviewable" class="btn btn-outline-danger" t-att-disabled="this.locked || !this.state.reason" t-on-click="() =&gt; this.exceptionAction(exception,'reject')">Reject request</button>
           </div><details t-if="exception.history.length"><summary>Review history</summary><p t-foreach="exception.history" t-as="decision" t-key="decision_index"><t t-out="decision.at"/> · <t t-out="decision.state"/> · <t t-out="decision.reason"/></p></details>
         </div>
       </section>

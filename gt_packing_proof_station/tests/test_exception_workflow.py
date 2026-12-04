@@ -5,6 +5,21 @@ from .proof_common import ProofCase
 
 @tagged('post_install', '-at_install', 'phase3')
 class TestExceptionWorkflow(ProofCase):
+    def test_hard_review_never_authorizes_override(self):
+        self.session.resume_packing()
+        self.session.correct_scan(self.box.allocation_ids[0].source_scan_id.id, 'Correct item requiring supervisor review')
+        issue = self.session.exception_ids.filtered(lambda e: e.exception_type == 'missing_quantity' and e.state == 'open')
+        self.session.exception_action(issue.id, 'request', 'Please review the missing item requirement')
+        self.assertEqual(issue.state, 'under_review')
+        self.assertIn(issue.id, self.session.evaluate_readiness()['open_exceptions'])
+        self.station.authorized_user_ids = [(4, self.supervisor.id)]
+        self.session.with_user(self.supervisor).exception_action(issue.id, 'return', 'Restore the required physical item')
+        self.assertEqual(issue.state, 'open')
+        with self.assertRaises(ValidationError):
+            self.session.with_user(self.manager).exception_action(issue.id, 'approve',
+                'Managers cannot waive shipment quantity', issue.input_fingerprint)
+        self.assertEqual(issue.severity, 'blocking')
+        self.assertFalse(self.session.evaluate_readiness()['ready'])
     def test_hard_fact_revisions_and_resolution(self):
         self.session.resume_packing()
         events = self.box.allocation_ids.source_scan_id

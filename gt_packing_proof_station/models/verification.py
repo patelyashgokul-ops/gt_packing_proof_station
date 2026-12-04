@@ -623,7 +623,10 @@ class Session(models.Model):
 
     def exception_action(self, exception_id, action, reason, expected_fingerprint=False):
         self._lock()
-        self._editable_proof()
+        if action == 'approve':
+            self._editable_proof()
+        elif self.state not in ('packing', 'review'):
+            raise ValidationError(_('Exception review requires an open packing or review session.'))
         exception = self.env['gt.packing.exception'].browse(exception_id).exists()
         exception.check_access('read')
         if not exception or exception.session_id != self:
@@ -637,6 +640,9 @@ class Session(models.Model):
         if action == 'return' and not self.env.user.has_group('gt_packing_proof_station.group_supervisor'):
             raise AccessError(_('Supervisor required to return an issue for correction.'))
         current = self._sync_requirements()
+        current |= self.exception_ids.filtered(lambda e: e.exception_type not in SOFT and
+            e.state in ('open', 'under_review', 'rejected') and e.input_fingerprint and
+            e.input_fingerprint == fingerprint(self._integrity_facts(e.exception_type)))
         if exception not in current or exception.state in ('resolved', 'superseded'):
             raise ValidationError(_('Stale exception. Refresh the review workspace.'))
         if expected_fingerprint and expected_fingerprint != exception.input_fingerprint:
@@ -711,7 +717,8 @@ class Session(models.Model):
         hard = self.exception_ids.filtered(lambda e: e.exception_type not in SOFT and e.state in ('open', 'under_review', 'rejected'))
         blockers.extend(hard.mapped('description'))
         return {'ready': not blockers, 'blocking_requirements': blockers, 'outstanding_weight_checks': sorted(set(weights)),
-                'missing_photo_categories': photos, 'open_exceptions': [e.id for e in self.exception_ids if e.id in current and not self._valid_approval(e)],
+                'missing_photo_categories': photos, 'open_exceptions': sorted(set(hard.ids +
+                    [e.id for e in self.exception_ids if e.id in current and not self._valid_approval(e)])),
                 'approved_exception_count': sum(self._valid_approval(e) for e in self.exception_ids if e.id in current),
                 'invalidated_approvals': self.exception_ids.filtered(lambda e: e.approved_at and e.state in ('resolved', 'superseded')).ids,
                 'stale_snapshot': stale}
@@ -784,6 +791,9 @@ class Session(models.Model):
             'required': bool((self.policy_snapshot or {}).get('require_%s_photo' % c))} for c in CATEGORIES]
         data['exceptions'] = [{'id': e.id, 'type': e.exception_type, 'parcel': e.parcel_id.parcel_reference or '',
             'parcel_id': e.parcel_id.id, 'category': e.category, 'approved_current': e.id in approved_ids,
+            'reviewable': e.state in ('open', 'under_review', 'rejected') and bool(e.input_fingerprint) and
+                (e.input_fingerprint in current_fingerprints if e.exception_type in SOFT else
+                 e.input_fingerprint == fingerprint(self._integrity_facts(e.exception_type))),
             'description': e.description, 'severity': e.severity, 'state': e.state, 'eligible': e.approval_eligible,
             'fingerprint': e.input_fingerprint, 'history': e.review_history or []}
             for e in self.exception_ids.sorted('id', reverse=True)[:60]]
