@@ -1,10 +1,10 @@
 """Real races with committed, independent fixtures in the disposable test database."""
 import threading
+import unittest
 import uuid
 
 from psycopg2.errors import SerializationFailure, DeadlockDetected
 from odoo import api, SUPERUSER_ID
-from odoo.tests import TransactionCase, tagged
 from odoo.exceptions import ValidationError
 
 
@@ -31,6 +31,7 @@ def committed_fixture(registry, serial=False, quantity=1, label='Race'):
         picking.action_confirm()
         lot_name = ''
         if serial:
+            move.move_line_ids.unlink()
             lot = env['stock.lot'].create({'name': token, 'product_id': product.id, 'company_id': env.company.id})
             lot_name = lot.name
             env['stock.move.line'].create({'move_id': move.id, 'picking_id': picking.id,
@@ -173,8 +174,8 @@ def run_mutation_race(registry, kind):
     return results
 
 
-@tagged('post_install', '-at_install')
-class TestScanConcurrency(TransactionCase):
+class TestScanConcurrency(unittest.TestCase):
+    """Run by .test/concurrency.py outside Odoo's registry-locked test loader."""
     def test_T36_last_unit(self):
         run_race(self.registry, 'last_unit')
 
