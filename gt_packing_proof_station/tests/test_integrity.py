@@ -155,3 +155,35 @@ class TestIntegrity(PackingCase):
         self.assertIsNone(lines._product_weight_kg(self.products[1]))
         self.env['ir.config_parameter'].set_param('product.weight_in_lbs','1')
         self.assertAlmostEqual(lines._product_weight_kg(self.products[0]),0.45359237,places=6)
+
+    def test_cross_company_parents(self):
+        self.operator.company_ids = [(4,self.company2.id)]
+        station = self.env['gt.packing.station'].create({'name':'Company 2','code':'OTHER','company_id':self.company2.id,'warehouse_id':self.warehouse2.id,'operation_type_ids':[(6,0,self.warehouse2.out_type_id.ids)],'authorized_user_ids':[(6,0,self.operator.ids)]})
+        picking = self.env['stock.picking'].create({'company_id':self.company2.id,'picking_type_id':self.warehouse2.out_type_id.id,'location_id':self.warehouse2.lot_stock_id.id,'location_dest_id':self.env.ref('stock.stock_location_customers').id})
+        other = self.env['gt.packing.session'].with_user(self.operator).with_context(allowed_company_ids=[self.company.id,self.company2.id]).create({'picking_id':picking.id,'station_id':station.id})
+        session = self.session()
+        parcel = self.parcel(other)
+        line = self.requirement(session)
+        with self.assertRaises(ValidationError),self.cr.savepoint():
+            super(Audit,self.env['gt.packing.allocation']).create({'session_id':session.id,'parcel_id':parcel.id,'packing_line_id':line.id,'quantity':1})
+        with self.assertRaises(ValidationError),self.cr.savepoint():
+            super(Audit,self.env['gt.packing.exception']).create({'session_id':session.id,'parcel_id':parcel.id,'exception_type':'missing_photo','severity':'warning','description':'Invalid parents','detected_at':fields.Datetime.now(),'detected_by':self.operator.id})
+        evidence = self.evidence(session,self.parcel(session))
+        with self.assertRaises(ValidationError),self.cr.savepoint():
+            super(Audit,evidence).write({'session_id':other.id,'parcel_id':parcel.id})
+
+    def test_inherited_stock_restriction(self):
+        session = self.session()
+        self.env['ir.access'].create({'name':'Test delivery restriction','model_id':self.env['ir.model']._get_id('stock.picking'),'operation':'r','domain':repr([('id','!=',self.picking.id)])})
+        with self.assertRaises(AccessError):
+            session.with_user(self.operator).read(['name'])
+        self.assertFalse(self.env['gt.packing.session'].with_user(self.operator).search([('id','=',session.id)]))
+
+    def test_archived_station_and_unassigned_operator(self):
+        self.station.active=False
+        with self.assertRaises(ValidationError),self.cr.savepoint():
+            self.session()
+        self.station.active=True
+        self.station.authorized_user_ids=[(6,0,self.manager.ids)]
+        with self.assertRaises(AccessError):
+            self.session()
