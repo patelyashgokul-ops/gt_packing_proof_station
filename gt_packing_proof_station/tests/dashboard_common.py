@@ -7,11 +7,11 @@ class DashboardCase(CompletionCase):
         self.dashboard = self.env['gt.packing.dashboard'].with_user(self.manager)
         self.filters = {'company_id': self.company.id, 'station_id': self.station.id, 'period': 'today'}
 
-    def data(self, **values):
+    def dashboard_data(self, **values):
         return self.dashboard.get_dashboard(dict(self.filters, **values))
 
     def metric(self, key, **values):
-        return next(k for k in self.data(**values)['kpis'] if k['key'] == key)
+        return next(k for k in self.dashboard_data(**values)['kpis'] if k['key'] == key)
 
     def assert_drilldown(self, key):
         metric = self.metric(key)

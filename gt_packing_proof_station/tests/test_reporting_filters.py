@@ -40,7 +40,7 @@ class TestReportingFilters(DashboardCase):
     def test_invalid_range(self):
         for start, end in [('2026-12-04', '2026-12-03'), ('2020-01-01', '2026-12-03'), ('bad', '2026-12-03')]:
             with self.assertRaises(ValidationError):
-                self.data(period='custom', date_from=start, date_to=end)
+                self.dashboard_data(period='custom', date_from=start, date_to=end)
 
     def test_live_queues_ignore_historical_dates(self):
         self.assertEqual(self.metric('packing', period='custom', date_from='2000-01-01', date_to='2000-01-02')['value'], 1)

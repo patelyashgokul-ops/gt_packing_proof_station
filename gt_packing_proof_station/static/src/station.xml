@@ -123,7 +123,7 @@
           </table></div></section>
         </div>
         <aside class="o_pps_card mb-3"><h2>Parcel workspace</h2>
-          <label for="pps_parcel">Active parcel</label><select id="pps_parcel" class="form-select mb-3" t-att-disabled="this.locked" t-on-change="(ev) =&gt; this.state.parcel = ev.target.value"><option value="" t-att-selected="!this.state.parcel">Select parcel</option>
+          <label for="pps_parcel">Active parcel</label><select id="pps_parcel" class="form-select mb-3" t-att-disabled="this.locked" t-on-change="this.selectParcel"><option value="" t-att-selected="!this.state.parcel">Select parcel</option>
             <option t-foreach="s.parcels" t-as="parcel" t-key="parcel.id" t-att-value="parcel.id" t-att-selected="parcel.id.toString() === this.state.parcel"><t t-out="parcel.name"/></option></select>
           <label for="pps_parcel_name">Parcel reference</label><input id="pps_parcel_name" class="form-control mb-2" t-model="this.formModels.parcelName" t-att-disabled="this.locked"/>
           <div class="d-flex gap-2 flex-wrap"><button class="btn btn-outline-primary" t-on-click="() =&gt; this.parcel('create')" t-att-disabled="this.locked || !this.state.parcelName || s.state !== 'packing' || s.changed">Create parcel</button>

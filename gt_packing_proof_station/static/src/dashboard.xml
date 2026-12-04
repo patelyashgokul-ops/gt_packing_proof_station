@@ -8,10 +8,10 @@
       <section class="pps_panel pps_filters" aria-label="Reporting filters">
         <label t-foreach="filterFields" t-as="field" t-key="field.key"><span t-esc="field.label"/>
           <select class="form-select" t-att-value="state.filters[field.key] || ''" t-on-change="(ev) => this.change(field.key, ev)">
-            <option value="">All accessible</option><option t-foreach="state.options[field.list] || []" t-as="option" t-key="option.id" t-att-value="option.id" t-esc="option.name"/>
+            <option value="">All accessible</option><option t-foreach="state.options[field.list] || []" t-as="option" t-key="option.id" t-att-value="option.id" t-att-selected="option.id == state.filters[field.key]" t-esc="option.name"/>
           </select>
         </label>
-        <label>Reporting period<select class="form-select" t-att-value="state.filters.period" t-on-change="(ev) => this.change('period', ev)"><option t-foreach="periods" t-as="period" t-key="period[0]" t-att-value="period[0]" t-esc="period[1]"/></select></label>
+        <label>Reporting period<select class="form-select" t-att-value="state.filters.period" t-on-change="(ev) => this.change('period', ev)"><option t-foreach="periods" t-as="period" t-key="period[0]" t-att-value="period[0]" t-att-selected="period[0] === state.filters.period" t-esc="period[1]"/></select></label>
         <t t-if="state.filters.period === 'custom'">
           <label>From<input class="form-control" type="date" t-att-value="state.filters.date_from" t-on-change="(ev) => this.change('date_from', ev)"/></label>
           <label>Through<input class="form-control" type="date" t-att-value="state.filters.date_to" t-on-change="(ev) => this.change('date_to', ev)"/></label>

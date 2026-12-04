@@ -18,4 +18,4 @@ class TestFullWorkflow(DashboardCase):
         with self.assertRaises(AccessError):
             snapshot.with_user(self.manager).write({'content': {}})
         self.assertEqual(snapshot.content_fingerprint, fingerprint)
-        self.assertEqual(self.data()['recent'][0]['delivery'], self.picking.name)
+        self.assertEqual(self.dashboard_data()['recent'][0]['delivery'], self.picking.name)

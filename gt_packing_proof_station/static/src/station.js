@@ -1,10 +1,11 @@
 /** @odoo-module **/
-import { Component, computed, onMounted, onPatched, onWillStart, proxy, signal, useProps } from "@odoo/owl";
+import { Component, computed, onMounted, onPatched, onWillStart, onWillUnmount, proxy, signal, useProps } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { router } from "@web/core/browser/router";
 import { _t } from "@web/core/l10n/translation";
 import { user } from "@web/core/user";
+import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 
 export class PackingStation extends Component {
     static template = "gt_packing_proof_station.Station";
@@ -13,6 +14,12 @@ export class PackingStation extends Component {
     setup() {
         this.orm = useService("orm");
         this.notification = useService("notification");
+        this.dialog = useService("dialog");
+        const protectPending = (event) => {
+            if (this.state.busy || this.state.pending) { event.preventDefault(); event.returnValue = ""; }
+        };
+        onMounted(() => window.addEventListener("beforeunload", protectPending));
+        onWillUnmount(() => window.removeEventListener("beforeunload", protectPending));
         this.state = proxy({ stations: [], station: "", query: "", results: [], session: null,
             parcel: "", barcode: "", lot: "", quantity: 1, busy: false, message: "", success: false,
             pending: null, parcelName: "", reason: "", destination: "", manualProduct: "",
@@ -57,12 +64,25 @@ export class PackingStation extends Component {
         return this.orm.call("gt.packing.session", method, [[id], ...args]);
     }
     setSession(value) {
+        if (this.state.session?.id !== value.id) {
+            try { this.state.parcel = sessionStorage.getItem(`pps.parcel.${user.userId}.${value.id}`) || ""; } catch { /* Optional tab persistence. */ }
+        }
         this.state.session = value;
         this.state.station = String(value.station_id);
         if (!value.parcels.some((p) => String(p.id) === this.state.parcel)) {
             this.state.parcel = String(value.parcels[0]?.id || "");
         }
         router.pushState({ packing_session_id: value.id });
+    }
+    selectParcel(event) {
+        this.state.parcel = event.target.value;
+        try { sessionStorage.setItem(`pps.parcel.${user.userId}.${this.state.session.id}`, this.state.parcel); } catch { /* Optional. */ }
+        this.focusAfterPatch = true;
+    }
+    confirmCorrection(body) {
+        return new Promise((resolve) => this.dialog.add(ConfirmationDialog, {
+            body, confirmLabel: _t("Confirm correction"), confirm: () => resolve(true), cancel: () => resolve(false),
+        }, { onClose: () => resolve(false) }));
     }
     async run(task) {
         if (this.state.busy) { return; }
@@ -155,6 +175,7 @@ export class PackingStation extends Component {
         this.focus();
     }
     async correction(id, move = false) {
+        if (this.state.busy || !await this.confirmCorrection(_t("Apply this reasoned scan correction? The original event remains in the audit history."))) { return; }
         await this.run(async () => this.setSession(await this.call("correct_scan",
             [id, this.state.reason, move ? Number(this.state.destination) : false])));
     }

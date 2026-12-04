@@ -9,7 +9,7 @@ from .dashboard_common import DashboardCase
 class TestDashboardPerformance(DashboardCase):
     def test_response_bounds_and_measurement(self):
         before = time.perf_counter()
-        data = self.data()
+        data = self.dashboard_data()
         elapsed = time.perf_counter()-before
         payload = json.dumps(data).encode()
         self.assertLessEqual(len(data['recent']), 10)

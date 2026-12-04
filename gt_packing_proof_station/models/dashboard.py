@@ -167,7 +167,7 @@ class Dashboard(models.AbstractModel):
         reviews = exceptions.search(current + [('state', '=', 'under_review')]).filtered('approval_eligible')
         card('approvals', _('Pending Manager Approvals'), exceptions._name, [('id', 'in', reviews.ids)], _('Current eligible exceptions explicitly submitted for manager review.'))
         parcels = self.env['gt.packing.parcel'].search(current + [('allocation_ids', 'any', [('quantity', '>', 0)])])
-        weight = {key: [] for key in ('passed', 'pending', 'mismatch', 'exception', 'missing', 'not_required', 'invalidated', 'measured')}
+        weight = {key: [] for key in ('passed', 'pending', 'mismatch', 'exception', 'missing', 'not_required', 'invalidated', 'measured', 'required', 'unmeasured')}
         photo = {key: [] for key in ('required', 'complete', 'missing', 'approved', *CATEGORIES)}
         required_count = collected_count = 0
         for parcel in parcels:
@@ -175,6 +175,10 @@ class Dashboard(models.AbstractModel):
             policy = session.policy_snapshot or {}
             approved = session.exception_ids.filtered(lambda e: e.parcel_id == parcel and session._valid_approval(e))
             measurement = parcel.current_weight_id
+            if policy.get('require_weight_check'):
+                weight['required'].append(parcel.id)
+                if not measurement or not measurement.measured_at:
+                    weight['unmeasured'].append(parcel.id)
             if measurement and measurement.measured_at:
                 weight['measured'].append(parcel.id)
             if not policy.get('require_weight_check'):
@@ -229,13 +233,38 @@ class Dashboard(models.AbstractModel):
                 'evidence': 100*collected/required if required else None, 'first_pass': 100*clean_count/count if count else None,
                 'insufficient': count < 30, 'action': self._action(_('Completed shipments'), snapshots._name, history + [('station_id', '=', station.id)])})
         actions = []
-        for kpi in [kpis[i] for i in (6, 7, 8, 9, 0, 2, 3)]:
-            if kpi['value']:
-                actions.append({'label': kpi['label'], 'count': kpi['value'], 'action': kpi['action']})
+        live_sessions = sessions.search(live)
+        missing_items = live_sessions.filtered(lambda s: any(l.product_uom_id.compare(l.expected_qty, l.verified_qty) > 0 for l in s.line_ids))
+        stale = live_sessions.filtered(lambda s: not s._current())
+        action_specs = [
+            (_('Deliveries awaiting packing'), 'stock.picking', pending),
+            (_('Sessions missing products'), sessions._name, [('id', 'in', missing_items.ids)]),
+            (_('Stale delivery snapshots'), sessions._name, [('id', 'in', stale.ids)]),
+            (_('Parcels awaiting weight measurement'), 'gt.packing.parcel', [('id', 'in', weight['unmeasured'])]),
+            (_('Weight Mismatches'), 'gt.packing.parcel', [('id', 'in', weight['mismatch'])]),
+            (_('Missing Evidence'), 'gt.packing.parcel', [('id', 'in', photo['missing'])]),
+            (_('Pending Manager Approvals'), exceptions._name, [('id', 'in', reviews.ids)]),
+            (_('Verified Shipments'), sessions._name, live + [('state', '=', 'verified')]),
+        ]
+        for label, model, domain in action_specs:
+            count = self.env[model].search_count(domain)
+            if not count:
+                continue
+            sample = self.env[model].search(domain, limit=5)
+            items = []
+            for record in sample:
+                session = record if model == sessions._name else record.session_id if model != 'stock.picking' else False
+                picking = record if model == 'stock.picking' else session.picking_id
+                items.append({'id': record.id, 'delivery': picking.name, 'session': session.name if session else '',
+                    'parcel': record.parcel_reference if model == 'gt.packing.parcel' else '',
+                    'state': record.state if model != 'gt.packing.parcel' else session.state,
+                    'action': dict(self._action(label, model, [('id', '=', record.id)]), res_id=record.id, views=[(False, 'form')])})
+            actions.append({'label': label, 'count': count, 'items': items, 'action': self._action(label, model, domain)})
         parcel_summary = lambda mapping: [{'key': key, 'count': len(ids), 'action': self._action(key, 'gt.packing.parcel', [('id', 'in', ids)])} for key, ids in mapping.items()]
         return {'kpis': kpis, 'workflow': kpis[:5], 'exceptions': breakdown,
                 'weight': parcel_summary(weight), 'photo': parcel_summary(photo),
                 'evidence_percent': 100*collected_count/required_count if required_count else None,
+                'weight_pass_percent': 100*len(weight['passed'])/len(weight['required']) if weight['required'] else None,
                 'required_categories': required_count, 'collected_categories': collected_count,
                 'recent': rows, 'performance': performance, 'actions': actions,
                 'trend': self._trend(scope, history, dates, start, end),
@@ -268,28 +297,15 @@ class Dashboard(models.AbstractModel):
 
     def _operators(self, scope, history, dates):
         rows = {}
-        def increment(operator, key, count):
+        paths = {'station_id.warehouse_id': 'warehouse_id', 'picking_id.picking_type_id': 'operation_id', 'operator_id': 'owner_id'}
+        domain = [(paths.get(f, f), op, val) for f, op, val in scope] + [('event_at', '>=', dates[0]), ('event_at', '<', dates[1])]
+        report = self.env['gt.packing.operator.activity']
+        names = {'correction': 'corrections', 'measurement': 'measurements', 'photo': 'photos'}
+        for operator, kind, count, elapsed in report._read_group(domain, ['actor_id', 'event_kind'], ['event_count:sum', 'elapsed_minutes:avg']):
             if operator:
                 row = rows.setdefault(operator.id, {'id': operator.id, 'name': operator.display_name})
-                row[key] = count
-        for model, actor, timestamp, key, extra in [
-            ('session', 'operator_id', 'started_at', 'started', []),
-            ('session', 'verified_by', 'verified_at', 'verified', []),
-            ('shipment.snapshot', 'session_id.operator_id', 'completed_at', 'completed', []),
-            ('scan', 'operator_id', 'scanned_at', 'accepted', [('result', '=', 'accepted'), ('event_type', '=', 'scan')]),
-            ('scan', 'operator_id', 'scanned_at', 'rejected', [('result', '=', 'rejected')]),
-            ('scan', 'operator_id', 'scanned_at', 'corrections', [('event_type', '=', 'reversal')]),
-            ('weight', 'measured_by', 'measured_at', 'measurements', []),
-            ('evidence', 'uploaded_by', 'uploaded_at', 'photos', [])]:
-            # Owner filter scopes sessions, while actor columns retain actual individual attribution.
-            domain = scope if model == 'session' else [('session_id.'+f, op, v) for f, op, v in scope]
-            domain = domain + [(timestamp, '>=', dates[0]), (timestamp, '<', dates[1])] + extra
-            if model == 'evidence':
-                for operator, count in self.env['gt.packing.'+model].with_context(active_test=False)._read_group(domain, [actor], ['__count']):
-                    increment(operator, key, count)
-            else:
-                # Odoo grouping requires direct stored fields.
-                group_field = 'operator_id' if model == 'shipment.snapshot' else actor
-                for operator, count in self.env['gt.packing.'+model]._read_group(domain, [group_field], ['__count']):
-                    increment(operator, key, count)
+                row[names.get(kind, kind)] = count
+                row['action'] = self._action(_('Operator recorded activity'), report._name, domain + [('actor_id', '=', operator.id)])
+                if kind == 'completed':
+                    row['elapsed_minutes'] = elapsed
         return list(rows.values())

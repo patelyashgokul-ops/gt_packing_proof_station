@@ -7,11 +7,11 @@ from .dashboard_common import DashboardCase
 class TestDashboardSecurity(DashboardCase):
     def test_T22_unauthorized_company(self):
         with self.assertRaises(AccessError):
-            self.data(company_id=self.company2.id)
+            self.dashboard_data(company_id=self.company2.id)
 
     def test_T23_unauthorized_warehouse(self):
         with self.assertRaises(AccessError):
-            self.data(warehouse_id=self.warehouse2.id)
+            self.dashboard_data(warehouse_id=self.warehouse2.id)
 
     def test_T24_operator_denied(self):
         for method in ('get_dashboard', 'filter_options'):
@@ -23,7 +23,7 @@ class TestDashboardSecurity(DashboardCase):
             'model_id': self.env['ir.model']._get_id('stock.picking'),
             'domain_force': "[('id','!=',%s)]" % self.picking.id})
         try:
-            data = self.data()
+            data = self.dashboard_data()
             self.assertEqual(next(k['value'] for k in data['kpis'] if k['key'] == 'packing'), 0)
             self.assertFalse(data['operators'])
         finally:
@@ -36,12 +36,12 @@ class TestDashboardSecurity(DashboardCase):
             'model_id': self.env['ir.model']._get_id('stock.picking'),
             'domain_force': "[('id','!=',%s)]" % self.picking.id})
         try:
-            self.assertFalse(self.data()['recent'])
+            self.assertFalse(self.dashboard_data()['recent'])
         finally:
             rule.unlink()
 
     def test_T56_no_dashboard_mutation(self):
-        self.data()
+        self.dashboard_data()
         self.assertEqual(self.picking.state, 'confirmed')
         self.assertEqual(self.session.state, 'packing')
 

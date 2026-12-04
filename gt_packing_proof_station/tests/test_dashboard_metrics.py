@@ -68,14 +68,14 @@ class TestDashboardMetrics(DashboardCase):
 
     def test_T43_T44_action_counts_are_current(self):
         self.verify()
-        data = self.data()
+        data = self.dashboard_data()
         labels = [r['label'] for r in data['actions']]
         self.assertEqual(len(labels), len(set(labels)))
         self.assertTrue(any(r['label'] == 'Verified Shipments' and r['count'] == 1 for r in data['actions']))
 
     def test_T48_no_image_payload(self):
         import json
-        payload = json.dumps(self.data())
+        payload = json.dumps(self.dashboard_data())
         for field in ('thumbnail', 'access_token', 'image_1920', 'attachment_id', 'datas'):
             self.assertNotIn('"'+field+'"', payload)
 
