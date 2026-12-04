@@ -9,6 +9,9 @@ class TestAttachmentSecurity(ProofCase, HttpCase):
         super().setUp()
         self.photo()
         self.attachment = self.box.evidence_ids.attachment_id
+        # HttpCase reserves `session` for its HTTP cookie session, unlike WorkflowCase.
+        self.packing_session = self.session
+        self.session = None
 
     def test_T42_T43_http_downloads(self):
         raw = bytes(self.attachment.raw)
@@ -30,6 +33,19 @@ class TestAttachmentSecurity(ProofCase, HttpCase):
         attachment = self.attachment.with_user(self.operator).with_context(allowed_company_ids=self.company2.ids)
         with self.assertRaises(AccessError):
             attachment.read(['name', 'raw'])
+        with self.assertRaises(AccessError):
+            self.packing_session.with_user(self.operator).with_context(allowed_company_ids=self.company2.ids).record_weight(self.box.id, 2)
+        with self.assertRaises(AccessError):
+            self.packing_session.with_user(self.operator).with_context(allowed_company_ids=self.company2.ids).upload_photo(
+                self.box.id, 'shipping_label', '', 'cross-company.png', 'image/png')
+
+    def test_private_thumbnail_routes(self):
+        evidence = self.box.evidence_ids
+        self.authenticate(self.operator.login, self.operator.login)
+        url = '/web/image/gt.packing.evidence/%s/thumbnail' % evidence.id
+        self.assertEqual(self.url_open(url).status_code, 200)
+        self.authenticate(self.stranger.login, self.stranger.login)
+        self.assertIn(self.url_open(url).status_code, (403, 404))
 
     def test_T45_T46_T47_direct_mutation(self):
         for values in ({'name': 'fake.png'}, {'raw': b'bad'}, {'public': True}, {'res_id': 0},

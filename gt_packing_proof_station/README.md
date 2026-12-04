@@ -2,13 +2,13 @@
 
 Golok Technology | gt_packing_proof_station | Odoo 20 Community | USD 129 | OPL-1
 
-Phase 2 adds a server-authoritative barcode packing station, multiple logical parcels, assigned lot/serial verification, item review and compensating corrections. Weight, photos, exception approval and stock completion enforcement remain future work.
+Phase 3 extends the barcode packing station with per-parcel weight snapshots and manual measurements, private photographs, specific policy-controlled manager approvals and server-side packing readiness. Verified packing does not complete the standard delivery. Delivery completion enforcement remains inactive until Phase 4.
 
-Current workflow, architecture, security, limitations and commands: [Phase 2 development documentation](docs/PHASE2.md).
-Actual validation status and phase decision: [.test/PHASE2_REPORT.md](.test/PHASE2_REPORT.md).
-Requirements T01–T55: [.test/PHASE2_TRACEABILITY.md](.test/PHASE2_TRACEABILITY.md).
+Current workflow, architecture, security and limitations: [Phase 3 development documentation](docs/PHASE3.md).
+Actual validation status and phase decision: [.test/PHASE3_REPORT.md](.test/PHASE3_REPORT.md).
+Requirements T01–T83: [.test/PHASE3_TRACEABILITY.md](.test/PHASE3_TRACEABILITY.md).
 
-The sections below preserve the historical Phase 1 foundation contract. Their statements that operational scanning is unavailable and production has no elevated audit writes describe Phase 1; the current Phase 2 contract is in the linked development documentation.
+The sections below preserve the historical Phase 1 foundation contract. Statements that operational scanning or approval is unavailable describe Phase 1. Prior evidence remains in the Phase 1 and Phase 2 reports; the current contract is in the Phase 3 documentation above.
 
 ## Verified dependencies and APIs
 

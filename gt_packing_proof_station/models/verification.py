@@ -492,7 +492,8 @@ class Session(models.Model):
 
     def _sync_requirements(self, reason='Underlying packing facts changed.'):
         current = []
-        for code, parcel, category, facts, description in self._proof_requirements():
+        requirements = self._proof_requirements()
+        for code, parcel, category, facts, description in requirements:
             digest = fingerprint(facts)
             existing = self.exception_ids.filtered(lambda e: e.exception_type == code and e.parcel_id == parcel and
                 e.category == category and e.input_fingerprint == digest and e.state not in ('resolved', 'superseded'))
@@ -505,7 +506,7 @@ class Session(models.Model):
         for exception in self.exception_ids.filtered(lambda e: e.exception_type in SOFT and
                 e.state not in ('resolved', 'superseded') and e.id not in current):
             still_missing = any(code == exception.exception_type and parcel == exception.parcel_id and category == exception.category
-                for code, parcel, category, facts, description in self._proof_requirements())
+                for code, parcel, category, facts, description in requirements)
             state = 'superseded' if still_missing else 'resolved'
             self._decision(exception, state, reason)
         return self.exception_ids.filtered(lambda e: e.id in current)
@@ -518,6 +519,8 @@ class Session(models.Model):
         if exception.activity_id and state in ('resolved', 'superseded', 'approved', 'rejected'):
             # Owned activity, created only by this service on the authorized delivery.
             exception.activity_id.sudo().action_feedback(feedback=_('Packing exception %s: %s', state, reason))
+        if state in ('rejected', 'superseded'):
+            self.picking_id.message_post(body=_('Packing exception %s: %s', state, reason), subtype_xmlid='mail.mt_note')
 
     def _review_activity(self, exception):
         if exception.activity_id.exists():
@@ -663,6 +666,7 @@ class Session(models.Model):
             raise ValidationError(_('Verified session and a meaningful reopening reason required.'))
         update(self, {'state': 'review', 'verified_at': False, 'verified_by': False, 'final_fingerprint': False})
         self._audit('reopen_verification', reason)
+        self.picking_id.message_post(body=_('Verified packing session reopened: %s', reason), subtype_xmlid='mail.mt_note')
         return self.station_state()
 
     def station_state(self):
