@@ -5,6 +5,46 @@ from .proof_common import ProofCase
 
 @tagged('post_install', '-at_install', 'phase3')
 class TestExceptionWorkflow(ProofCase):
+    def test_hard_fact_revisions_and_resolution(self):
+        self.session.resume_packing()
+        events = self.box.allocation_ids.source_scan_id
+        self.session.correct_scan(events[0].id, 'Correct first accepted item')
+        first = self.session.exception_ids.filtered(lambda e: e.exception_type == 'missing_quantity' and e.state == 'open')
+        self.assertTrue(first.input_fingerprint)
+        self.assertEqual(first.facts['requirements'][0]['actual'], 1)
+        self.session.correct_scan(events[1].id, 'Correct second accepted item')
+        second = self.session.exception_ids.filtered(lambda e: e.exception_type == 'missing_quantity' and e.state == 'open')
+        self.assertEqual(first.state, 'superseded')
+        self.assertNotEqual(first.input_fingerprint, second.input_fingerprint)
+        self.assertEqual(second.facts['requirements'][0]['actual'], 0)
+        self.session.evaluate_readiness()
+        self.assertEqual(len(self.session.exception_ids.filtered(lambda e: e.exception_type == 'missing_quantity' and e.state == 'open')), 1)
+        self.scan()
+        self.scan()
+        self.session.evaluate_readiness()
+        self.assertEqual(second.state, 'resolved')
+        self.assertEqual(first.facts['requirements'][0]['actual'], 1)
+        self.assertTrue(self.session.review_items()['ok'])
+
+    def test_stale_readiness_records_hard_facts(self):
+        self.move.product_uom_qty = 3
+        result = self.session.evaluate_readiness()
+        self.assertTrue(result['stale_snapshot'])
+        issue = self.session.exception_ids.filtered(lambda e: e.exception_type == 'delivery_changed' and e.state == 'open')
+        self.assertTrue(issue.input_fingerprint)
+        self.assertNotEqual(issue.facts['snapshot'], issue.facts['current_delivery'])
+        original = issue.id
+        self.session.evaluate_readiness()
+        self.assertEqual(self.session.exception_ids.filtered(lambda e: e.exception_type == 'delivery_changed' and e.state == 'open').id, original)
+
+    def test_rejected_attempt_has_fingerprint(self):
+        self.session.resume_packing()
+        self.scan('P3-UNKNOWN-BARCODE')
+        issue = self.session.exception_ids.filtered(lambda e: e.exception_type == 'unknown_barcode')
+        self.assertEqual(issue.state, 'resolved')
+        self.assertTrue(issue.input_fingerprint)
+        self.assertTrue(issue.facts['attempt'])
+        self.assertTrue(self.session.review_items()['ok'])
     def test_cancel_completes_review_activity(self):
         self.configure(allow_weight_exception_approval=True)
         self.measure(1)

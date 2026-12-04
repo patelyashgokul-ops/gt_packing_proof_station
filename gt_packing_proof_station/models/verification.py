@@ -227,6 +227,63 @@ class Session(models.Model):
             value['weight_known'] = not value['weight_snapshot']['missing']
         return values
 
+    def _integrity_facts(self, code):
+        return {'type': code, 'revision': self.revision, 'snapshot': self.snapshot_fingerprint,
+            'current_delivery': fingerprint(self._delivery_facts()),
+            'requirements': [{'line': line.id, 'product': line.product_id.id, 'lot': line.lot_id.id,
+                'expected': line.expected_qty, 'actual': line.verified_qty, 'uom': line.product_uom_id.id,
+                'allocations': [(a.id, a.parcel_id.id, a.quantity, a.source_scan_id.id,
+                    a.source_scan_id.product_id.id, a.source_scan_id.lot_id.id)
+                    for a in line.allocation_ids.sorted('id') if a.quantity > 0]}
+                for line in self.line_ids.sorted('id')]}
+
+    def _exception(self, code, message, parcel=False, persistent=False):
+        if not persistent:
+            previous_id = max(self.exception_ids.ids, default=0)
+            super()._exception(code, message, parcel, persistent)
+            created = self.env['gt.packing.exception'].search([('session_id', '=', self.id),
+                ('exception_type', '=', code), ('id', '>', previous_id)], order='id desc', limit=1)
+            if created:
+                attempt = self.env['gt.packing.scan'].search([('session_id', '=', self.id),
+                    ('parcel_id', '=', parcel.id if parcel else False), ('result', '=', 'rejected')],
+                    order='id desc', limit=1)
+                facts = {'type': code, 'revision': self.revision, 'parcel': parcel.id if parcel else False,
+                         'attempt': attempt.id, 'payload': attempt.payload_fingerprint}
+                update(created, {'facts': facts, 'input_fingerprint': fingerprint(facts)})
+            return
+        # Hard integrity facts remain separate from policy exceptions and can never be approved.
+        facts = self._integrity_facts(code)
+        digest = fingerprint(facts)
+        existing = self.exception_ids.filtered(lambda e: e.exception_type == code and
+            e.state in ('open', 'under_review', 'rejected'))
+        if existing.filtered(lambda e: e.input_fingerprint == digest):
+            return
+        for exception in existing:
+            self._decision(exception, 'superseded', _('Integrity facts changed; review the current requirement.'))
+        insert(self.env, 'gt.packing.exception', {'session_id': self.id,
+            'parcel_id': parcel.id if parcel else False, 'exception_type': code, 'severity': 'blocking',
+            'description': message, 'facts': facts, 'input_fingerprint': digest,
+            'detected_at': fields.Datetime.now(), 'detected_by': self.env.uid})
+
+    def _sync_integrity_exceptions(self):
+        problems = self._item_problems()
+        current = self._current()
+        for code, message, failed in (
+                ('missing_quantity', '\n'.join(problems), bool(problems)),
+                ('delivery_changed', _('Delivery changed. Correct the shipment or start an authorized revision.'), not current)):
+            if failed:
+                self._exception(code, message, persistent=True)
+            else:
+                for exception in self.exception_ids.filtered(lambda e: e.exception_type == code and
+                        e.state in ('open', 'under_review', 'rejected')):
+                    self._decision(exception, 'resolved', _('The underlying integrity requirement is now satisfied.'))
+
+    def review_items(self):
+        self._lock()
+        self._packing()
+        self._sync_integrity_exceptions()
+        return super().review_items()
+
     def _product_weight(self, product, uom):
         finite([product.weight])
         source_unit, unit_weight, factor = self._source_weight_kg(product.weight)
@@ -513,6 +570,7 @@ class Session(models.Model):
         return requirements
 
     def _sync_requirements(self, reason='Underlying packing facts changed.'):
+        self._sync_integrity_exceptions()
         current = []
         requirements = self._proof_requirements()
         for code, parcel, category, facts, description in requirements:
@@ -695,13 +753,13 @@ class Session(models.Model):
 
     def cancel_session(self, reason):
         super().cancel_session(reason)
-        for exception in self.exception_ids.filtered(lambda e: e.exception_type in SOFT and e.state not in ('resolved', 'superseded')):
+        for exception in self.exception_ids.filtered(lambda e: e.state not in ('resolved', 'superseded')):
             self._decision(exception, 'superseded', _('Session cancelled: %s', reason))
         return self.station_state()
 
     def supersede_session(self, reason):
         result = super().supersede_session(reason)
-        for exception in self.exception_ids.filtered(lambda e: e.exception_type in SOFT and e.state != 'resolved'):
+        for exception in self.exception_ids.filtered(lambda e: e.state != 'resolved'):
             self._decision(exception, 'superseded', _('Session revision superseded: %s', reason))
         return result
 
