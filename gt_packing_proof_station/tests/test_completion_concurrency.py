@@ -49,7 +49,7 @@ class TestCompletionConcurrency(unittest.TestCase):
             assert not thread.is_alive() and not failures, failures
             try:
                 if new_picking:
-                    old['stock.picking'].create({'picking_type_id': fixture['operation'],
+                    old['stock.picking'].create({'picking_type_id': fixture['operation'], 'name': 'P4-ACTIVATION/OLD/' + uuid.uuid4().hex,
                         'location_id': old['stock.picking.type'].browse(fixture['operation']).default_location_src_id.id,
                         'location_dest_id': old['stock.picking.type'].browse(fixture['operation']).default_location_dest_id.id})
                 else:
@@ -63,7 +63,7 @@ class TestCompletionConcurrency(unittest.TestCase):
             picking = env['stock.picking'].browse(fixture['picking'])
             if new_picking:
                 operation = env['stock.picking.type'].browse(fixture['operation'])
-                picking = env['stock.picking'].create({'picking_type_id': operation.id,
+                picking = env['stock.picking'].create({'picking_type_id': operation.id, 'name': 'P4-ACTIVATION/NEW/' + uuid.uuid4().hex,
                     'location_id': operation.default_location_src_id.id, 'location_dest_id': operation.default_location_dest_id.id})
                 product = env['product.product'].browse(fixture['product'])
                 move = env['stock.move'].create({'picking_id': picking.id, 'product_id': product.id,
