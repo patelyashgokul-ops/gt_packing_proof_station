@@ -5,6 +5,14 @@ from .completion_common import CompletionCase
 
 @tagged('post_install', '-at_install', 'phase4')
 class TestTrackingAmendments(CompletionCase):
+    def test_manual_origin_cannot_be_forged_as_carrier(self):
+        self.verify()
+        snapshot = self.complete()
+        snapshot.with_user(self.manager).append_amendment('Manually arranged tracking reference recorded', 'MANUAL-NEW')
+        self.assertEqual(snapshot.tracking_event_ids.source, 'manual')
+        self.picking.with_user(self.manager).with_context(packing_tracking_source='carrier').carrier_tracking_ref = 'UNSPECIFIED-NEW'
+        self.assertEqual(snapshot.tracking_event_ids.sorted('id')[-1].source, 'native_record_unspecified')
+
     def test_reasoned_append_only_amendment(self):
         self.verify()
         snapshot = self.complete()

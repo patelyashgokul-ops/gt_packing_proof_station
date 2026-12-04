@@ -86,7 +86,7 @@
           <h2>Packing and Completion Personnel</h2>
           <p>Packing operator: <span t-out="f['operator']"/><br/>Verification actor: <span t-out="f['verifier'] or 'Pending'"/><br/>Started: <span t-out="f['started_at']"/> UTC<br/>Verified: <span t-out="f['verified_at'] or 'Pending'"/> UTC<br/>Completion actor: <span t-out="f.get('completion_actor', 'Pending')"/></p>
           <t t-if="not draft"><h2>Tracking Amendments</h2><p t-if="not entry['tracking_events']">No subsequent tracking amendments recorded.</p>
-            <p t-foreach="entry['tracking_events']" t-as="event"><span t-field="event.event_timestamp"/> · <span t-out="event.previous_tracking_reference or 'Unavailable'"/> → <span t-out="event.new_tracking_reference or 'Unavailable'"/> · <span t-out="event.carrier_snapshot"/> · <span t-field="event.actor_id"/><br/><span t-out="event.reason"/> (Standard delivery record; origin unspecified.)</p>
+            <p t-foreach="entry['tracking_events']" t-as="event"><span t-field="event.event_timestamp"/> · <span t-out="event.previous_tracking_reference or 'Unavailable'"/> → <span t-out="event.new_tracking_reference or 'Unavailable'"/> · <span t-out="event.carrier_snapshot"/> · <span t-field="event.actor_id"/><br/><span t-out="event.reason"/> <span t-if="event.source == 'manual'">(Authorized manual amendment.)</span><span t-else="">(Standard delivery record; origin unspecified.)</span></p>
           </t>
           <h2>Evidence Integrity Information</h2>
           <p class="pps-small" t-if="not draft">Shipment evidence: <span t-out="o.name"/><br/>Snapshot schema version: <span t-out="o.snapshot_version"/><br/>Fingerprint (SHA-256): <span t-out="o.content_fingerprint"/><br/>Original completion: <span t-field="o.completed_at"/></p>
