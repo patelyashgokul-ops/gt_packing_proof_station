@@ -12,3 +12,4 @@ from . import test_phase3_demo
 from . import test_proof_station_ui
 from . import test_delivery_guard, test_stock_completion, test_partial_delivery, test_backorder_integration
 from . import test_shipment_snapshot, test_completed_evidence, test_tracking_amendments, test_audit_events
+from . import test_evidence_report, test_report_security, test_package_integrity

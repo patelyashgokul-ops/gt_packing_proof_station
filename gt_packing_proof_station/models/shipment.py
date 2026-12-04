@@ -15,6 +15,7 @@ from .workflow import insert, update
 
 
 _completion = ContextVar('packing_stock_completion', default=None)
+_locking = ContextVar('packing_stock_locking', default=False)
 
 
 def trusted(picking):
@@ -29,6 +30,18 @@ def completion_scope(pickings):
         yield
     finally:
         _completion.reset(token)
+
+
+def lock_stock_mutation(pickings):
+    if _locking.get():
+        return
+    required = pickings._packing_required().filtered(lambda p: not trusted(p))
+    if required:
+        token = _locking.set(True)
+        try:
+            required._packing_lock()
+        finally:
+            _locking.reset(token)
 
 
 class Policy(models.Model):
@@ -467,11 +480,26 @@ class Move(models.Model):
             return result
 
     def write(self, vals):
+        pickings = self.picking_id
+        if vals.get('picking_id'):
+            pickings |= self.env['stock.picking'].browse(vals['picking_id'])
+        lock_stock_mutation(pickings)
         if vals.get('state') == 'done':
             required = self.picking_id._packing_required()
             if any(not trusted(p) for p in required):
                 raise AccessError(_('Direct stock state writes cannot complete a packing delivery.'))
         return super().write(vals)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        pickings = self.env['stock.picking'].browse(list({v.get('picking_id') or self.env.context.get('default_picking_id')
+            for v in vals_list} - {False, None}))
+        lock_stock_mutation(pickings)
+        return super().create(vals_list)
+
+    def unlink(self):
+        lock_stock_mutation(self.picking_id)
+        return super().unlink()
 
 
 class MoveLine(models.Model):
@@ -481,3 +509,23 @@ class MoveLine(models.Model):
         if any(not trusted(p) for p in self.picking_id._packing_required()):
             raise AccessError(_('Complete packing deliveries through the standard stock move completion boundary.'))
         return super()._action_done()
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        pickings = self.env['stock.picking'].browse(list({v.get('picking_id') for v in vals_list} - {False, None}))
+        moves = self.env['stock.move'].browse(list({v.get('move_id') for v in vals_list} - {False, None}))
+        lock_stock_mutation(pickings | moves.picking_id)
+        return super().create(vals_list)
+
+    def write(self, vals):
+        pickings = self.picking_id
+        if vals.get('picking_id'):
+            pickings |= self.env['stock.picking'].browse(vals['picking_id'])
+        if vals.get('move_id'):
+            pickings |= self.env['stock.move'].browse(vals['move_id']).picking_id
+        lock_stock_mutation(pickings)
+        return super().write(vals)
+
+    def unlink(self):
+        lock_stock_mutation(self.picking_id)
+        return super().unlink()
