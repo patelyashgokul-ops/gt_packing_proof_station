@@ -73,7 +73,7 @@
     <field name="arch" type="xml">
       <form>
         <sheet>
-          <group>
+          <div class="alert alert-info" role="alert">Phase 1 configuration only. Packing requirements do not block delivery completion.</div><group>
             <field name="name"/>
             <field name="active"/>
             <field name="company_id"/>
@@ -151,7 +151,7 @@
             <field name="delivery_snapshot"/>
             <field name="delivery_changed"/>
             <field name="notes"/>
-          </group>
+          <field name="policy_id"/><field name="previous_session_id"/><field name="parcel_ids"/><field name="line_ids"/><field name="exception_ids"/><field name="snapshot_fingerprint"/></group>
         </sheet>
       </form>
     </field>
@@ -164,7 +164,7 @@
         <field name="name"/>
         <field name="company_id"/>
         <filter name="company" string="Company" context="{'group_by':'company_id'}"/>
-      </search>
+      <field name="state"/><filter name="group_state" string="State" context="{'group_by': 'state'}"/><filter name="station" string="Station" context="{'group_by':'station_id'}"/></search>
     </field>
   </record>
   <record id="action_session" model="ir.actions.act_window">
@@ -205,7 +205,7 @@
             <field name="actual_weight_recorded"/>
             <field name="actual_weight_kg"/>
             <field name="weight_status"/>
-          </group>
+          <field name="sequence"/><field name="packaging_weight_kg"/><field name="expected_product_weight_kg"/><field name="expected_total_weight_kg"/><field name="weight_difference_kg"/><field name="weight_variance_percent"/><field name="allocation_ids"/><field name="evidence_ids"/></group>
         </sheet>
       </form>
     </field>
@@ -218,7 +218,7 @@
         <field name="name"/>
         <field name="company_id"/>
         <filter name="company" string="Company" context="{'group_by':'company_id'}"/>
-      </search>
+      <field name="weight_status"/><filter name="group_weight_status" string="Weight Status" context="{'group_by': 'weight_status'}"/><filter name="session" string="Session" context="{'group_by':'session_id'}"/></search>
     </field>
   </record>
   <record id="action_parcel" model="ir.actions.act_window">
@@ -259,7 +259,7 @@
             <field name="verified_qty"/>
             <field name="lot_id"/>
             <field name="verification_status"/>
-          </group>
+          <field name="stock_move_id"/><field name="stock_move_line_id"/><field name="product_barcode_snapshot"/><field name="unit_weight_snapshot"/><field name="weight_known"/><field name="tracking_snapshot"/><field name="allocation_ids"/></group>
         </sheet>
       </form>
     </field>
@@ -272,7 +272,7 @@
         <field name="session_id"/>
         <field name="company_id"/>
         <filter name="company" string="Company" context="{'group_by':'company_id'}"/>
-      </search>
+      <field name="verification_status"/><filter name="group_verification_status" string="Verification Status" context="{'group_by': 'verification_status'}"/><filter name="session" string="Session" context="{'group_by':'session_id'}"/></search>
     </field>
   </record>
   <record id="action_line" model="ir.actions.act_window">
@@ -321,7 +321,7 @@
         <field name="session_id"/>
         <field name="company_id"/>
         <filter name="company" string="Company" context="{'group_by':'company_id'}"/>
-      </search>
+      <filter name="session" string="Session" context="{'group_by':'session_id'}"/></search>
     </field>
   </record>
   <record id="action_allocation" model="ir.actions.act_window">
@@ -362,7 +362,7 @@
             <field name="operator_id"/>
             <field name="scanned_at"/>
             <field name="request_uuid"/>
-          </group>
+          <field name="parcel_id"/><field name="packing_line_id"/><field name="product_id"/><field name="lot_id"/><field name="event_type"/><field name="result_reason"/><field name="reversed_event_id"/></group>
         </sheet>
       </form>
     </field>
@@ -375,7 +375,7 @@
         <field name="session_id"/>
         <field name="company_id"/>
         <filter name="company" string="Company" context="{'group_by':'company_id'}"/>
-      </search>
+      <field name="result"/><filter name="group_result" string="Result" context="{'group_by': 'result'}"/><filter name="session" string="Session" context="{'group_by':'session_id'}"/></search>
     </field>
   </record>
   <record id="action_scan" model="ir.actions.act_window">
@@ -418,7 +418,7 @@
             <field name="content_checksum"/>
             <field name="uploaded_by"/>
             <field name="uploaded_at"/>
-          </group>
+          <field name="attachment_id"/><field name="notes"/><field name="active"/></group>
         </sheet>
       </form>
     </field>
@@ -431,7 +431,7 @@
         <field name="session_id"/>
         <field name="company_id"/>
         <filter name="company" string="Company" context="{'group_by':'company_id'}"/>
-      </search>
+      <field name="evidence_type"/><filter name="group_evidence_type" string="Evidence Type" context="{'group_by': 'evidence_type'}"/><filter name="session" string="Session" context="{'group_by':'session_id'}"/></search>
     </field>
   </record>
   <record id="action_evidence" model="ir.actions.act_window">
@@ -472,7 +472,7 @@
             <field name="description"/>
             <field name="detected_at"/>
             <field name="detected_by"/>
-          </group>
+          <field name="parcel_id"/><field name="resolution_reason"/><field name="reviewed_by"/><field name="reviewed_at"/><field name="approved_by"/><field name="approved_at"/><field name="approval_snapshot"/><field name="approval_fingerprint"/></group>
         </sheet>
       </form>
     </field>
@@ -485,7 +485,7 @@
         <field name="session_id"/>
         <field name="company_id"/>
         <filter name="company" string="Company" context="{'group_by':'company_id'}"/>
-      </search>
+      <field name="state"/><filter name="group_state" string="State" context="{'group_by': 'state'}"/><filter name="session" string="Session" context="{'group_by':'session_id'}"/></search>
     </field>
   </record>
   <record id="action_exception" model="ir.actions.act_window">

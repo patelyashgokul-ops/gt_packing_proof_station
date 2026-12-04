@@ -29,7 +29,7 @@ Verified extension points in stock/models/stock_picking.py: button_validate, _ac
 ## Tests
 Use only a disposable database. Example from the Odoo source directory:
 
-    ../../.venv/Scripts/python.exe odoo-bin -c odoo.conf -d gt_pps_disposable -i gt_packing_proof_station --without-demo=all --test-enable --test-tags=/gt_packing_proof_station --stop-after-init
+    ../.venv/Scripts/python.exe odoo-bin -c odoo.conf -d gt_pps_disposable -i gt_packing_proof_station --without-demo=all --test-enable --test-tags=/gt_packing_proof_station --stop-after-init
 
 For upgrades replace -i with -u on the same disposable database. Local evidence and scripts are under .test/. Python/XML validation: run .test/validate.py from the addon directory with the project virtual environment. Never use a customer database.
 

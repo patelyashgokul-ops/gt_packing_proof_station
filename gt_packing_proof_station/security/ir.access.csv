@@ -1,6 +1,6 @@
 id,name,model_id,group_id:id,operation,domain
 company_station,Company isolation station,gt.packing.station,,crud,"[('company_id','in',company_ids)]"
-access_station,Read station,gt.packing.station,group_operator,r,
+access_station,Read station,gt.packing.station,group_operator,r,"[('authorized_user_ids','in',[user.id])]"
 manage_station,Configure station,gt.packing.station,group_manager,cru,
 company_policy,Company isolation policy,gt.packing.policy,,crud,"[('company_id','in',company_ids)]"
 access_policy,Read policy,gt.packing.policy,group_operator,r,

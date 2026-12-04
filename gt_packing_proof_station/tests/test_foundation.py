@@ -65,3 +65,18 @@ class TestFoundation(PackingCase):
         for value in [float('nan'),float('inf'),float('-inf'),-1]:
             with self.assertRaises(ValidationError), self.cr.savepoint():
                 self.policy.weight_tolerance_kg = value
+
+    def test_T19_invalid_quantities(self):
+        from ..models.foundation import Audit
+        session = self.session()
+        for expected, verified in [(-1,0),(1,-1),(1,2),(3,0),(float('inf'),0)]:
+            with self.assertRaises(ValidationError), self.cr.savepoint():
+                model = self.env['gt.packing.line']
+                super(Audit, model).create({'session_id':session.id,'stock_move_id':self.move.id,'product_id':self.products[0].id,'product_uom_id':self.move.uom_id.id,'expected_qty':expected,'verified_qty':verified,'tracking_snapshot':'none'})
+
+    def test_T23_unconfigured_delivery(self):
+        self.assertFalse(self.policy.active)
+        self.picking.action_confirm()
+        self.move.quantity = 2
+        self.picking.button_validate()
+        self.assertEqual(self.picking.state, 'done')

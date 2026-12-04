@@ -44,3 +44,13 @@ class TestSecurity(PackingCase):
         self.assertFalse(self.stranger.has_group('stock.group_stock_user'))
         with self.assertRaises(AccessError):
             self.picking.with_user(self.stranger).read(['name'])
+
+    def test_completed_evidence_immutable(self):
+        from ..models.foundation import Audit
+        from odoo import fields
+        session = self.session()
+        super(Audit, session.sudo()).write({'state':'completed','completed_at':fields.Datetime.now()})
+        with self.assertRaises(AccessError):
+            session.write({'notes':'replace history'})
+        with self.assertRaises(AccessError):
+            session.unlink()

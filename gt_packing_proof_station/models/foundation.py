@@ -2,6 +2,9 @@ import hashlib
 import json
 import math
 import uuid
+import io
+from PIL import Image
+from odoo.tools.float_utils import float_round
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
 
@@ -95,6 +98,12 @@ class Policy(models.Model):
             if r.weight_tolerance_percent > 100 or r.operation_type_id.code != 'outgoing' or r.operation_type_id.company_id != r.company_id:
                 raise ValidationError(_('Policy requires an outgoing operation in its company and tolerance at most 100%.'))
 
+    def _tolerance_kg(self, expected):
+        self.ensure_one()
+        finite([expected])
+        value = self.weight_tolerance_kg if self.weight_tolerance_mode == 'absolute' else expected * self.weight_tolerance_percent / 100
+        return float_round(value, precision_rounding=0.001, rounding_method='HALF-UP')
+
     def _snapshot(self):
         self.ensure_one()
         names = ['require_item_verification','require_weight_check','require_open_box_photo','require_sealed_parcel_photo','require_shipping_label_photo','weight_tolerance_percent','weight_tolerance_kg','weight_tolerance_mode','default_packaging_weight_kg','allow_weight_exception_approval','allow_missing_weight_exception_approval','allow_missing_photo_exception_approval']
@@ -170,8 +179,9 @@ class Session(models.Model):
 
     def _delivery_facts(self):
         self.ensure_one()
-        return {'picking': self.picking_id.id, 'state': self.picking_id.state, 'moves': [(m.id,m.product_id.id,m.uom_id.id,m.product_uom_qty,m.quantity) for m in self.picking_id.move_ids.sorted('id')], 'details': [(l.id,l.move_id.id,l.product_id.id,l.uom_id.id,l.quantity,l.lot_id.id,l.package_id.id,l.result_package_id.id) for l in self.picking_id.move_line_ids.sorted('id')]}
+        return {'picking': self.picking_id.id, 'state': self.picking_id.state, 'operation': self.picking_id.picking_type_id.id, 'partner': self.picking_id.partner_id.id, 'carrier': self.picking_id.carrier_id.id if 'carrier_id' in self.picking_id._fields else False, 'tracking': self.picking_id.carrier_tracking_ref if 'carrier_tracking_ref' in self.picking_id._fields else False, 'moves': [(m.id,m.product_id.id,m.uom_id.id,m.product_uom_qty,m.quantity) for m in self.picking_id.move_ids.sorted('id')], 'details': [(l.id,l.move_id.id,l.product_id.id,l.uom_id.id,l.quantity,l.lot_id.id,l.package_id.id,l.result_package_id.id) for l in self.picking_id.move_line_ids.sorted('id')]}
 
+    @api.depends('picking_id.state', 'picking_id.move_ids.product_uom_qty', 'picking_id.move_ids.quantity', 'picking_id.move_line_ids.quantity', 'picking_id.move_line_ids.lot_id', 'picking_id.move_line_ids.result_package_id')
     def _changed(self):
         for r in self:
             r.delivery_changed = fingerprint(r._delivery_facts()) != r.snapshot_fingerprint
@@ -196,6 +206,14 @@ class Child(models.AbstractModel):
     _description = 'Session-owned packing audit'
     session_id = fields.Many2one('gt.packing.session', required=True, ondelete='restrict', index=True)
     company_id = fields.Many2one(related='session_id.company_id', store=True, index=True)
+
+    @api.constrains('session_id', 'company_id')
+    def _parent_integrity(self):
+        for record in self:
+            for name in ('parcel_id', 'packing_line_id'):
+                if name in record._fields and record[name] and record[name].session_id != record.session_id:
+                    raise ValidationError(_('All audit parents must belong to the same session.'))
+
 
 
 class Parcel(models.Model):
@@ -242,12 +260,34 @@ class Line(models.Model):
     verification_status = fields.Selection([('pending','Pending'),('partial','Partial'),('verified','Verified')], default='pending')
     allocation_ids = fields.One2many('gt.packing.allocation','packing_line_id')
 
-    @api.constrains('expected_qty','verified_qty','stock_move_id','stock_move_line_id','product_id','product_uom_id','lot_id','tracking_snapshot')
+    def init(self):
+        self.env.cr.execute('CREATE UNIQUE INDEX IF NOT EXISTS gt_packing_requirement_move ON gt_packing_line(session_id,stock_move_id) WHERE stock_move_line_id IS NULL')
+        self.env.cr.execute('CREATE UNIQUE INDEX IF NOT EXISTS gt_packing_requirement_detail ON gt_packing_line(session_id,stock_move_line_id) WHERE stock_move_line_id IS NOT NULL')
+
+    def _normalized_qty(self, quantity):
+        self.ensure_one()
+        finite([quantity])
+        # Odoo 20 has a relative-unit tree. Reject unrelated roots explicitly.
+        def root(unit):
+            while unit.relative_uom_id:
+                unit = unit.relative_uom_id
+            return unit
+        if root(self.product_uom_id) != root(self.product_id.uom_id):
+            raise ValidationError(_('Incompatible units of measure.'))
+        return self.product_uom_id._compute_quantity(quantity, self.product_id.uom_id, rounding_method='HALF-UP')
+
+    @api.constrains('expected_qty','verified_qty','stock_move_id','stock_move_line_id','product_id','product_uom_id','lot_id','tracking_snapshot','unit_weight_snapshot')
     def _quantities(self):
         for r in self:
             finite([r.expected_qty,r.verified_qty,r.unit_weight_snapshot])
-            if r.verified_qty > r.expected_qty or r.stock_move_id.picking_id != r.session_id.picking_id or r.product_id != r.stock_move_id.product_id or r.product_uom_id != r.stock_move_id.uom_id:
+            if r.expected_qty > r.stock_move_id.product_uom_qty or r.verified_qty > r.expected_qty or r.stock_move_id.picking_id != r.session_id.picking_id or r.product_id != r.stock_move_id.product_id or r.product_uom_id != r.stock_move_id.uom_id:
                 raise ValidationError(_('Invalid requirement identity or quantity.'))
+            r._normalized_qty(r.expected_qty)
+            peers = self.search([('session_id','=',r.session_id.id),('stock_move_id','=',r.stock_move_id.id)])
+            if sum(peers.mapped('expected_qty')) > r.stock_move_id.product_uom_qty or (peers.filtered('stock_move_line_id') and peers.filtered(lambda x: not x.stock_move_line_id)):
+                raise ValidationError(_('Requirements duplicate delivery demand.'))
+            if r.tracking_snapshot == 'serial' and r.expected_qty > 1:
+                raise ValidationError(_('Serial requirements must identify a single unit.'))
             if r.stock_move_line_id and (r.stock_move_line_id.move_id != r.stock_move_id or r.stock_move_line_id.lot_id != r.lot_id):
                 raise ValidationError(_('Move line identity mismatch.'))
             if r.lot_id and r.lot_id.product_id != r.product_id:
@@ -304,6 +344,8 @@ class Scan(models.Model):
                 raise ValidationError(_('Invalid request UUID.'))
             if r.parcel_id.session_id != r.session_id or (r.packing_line_id and r.packing_line_id.session_id != r.session_id):
                 raise ValidationError(_('Scan parent mismatch.'))
+            if r.result == 'accepted' and (not r.packing_line_id or r.product_id != r.packing_line_id.product_id or r.lot_id != r.packing_line_id.lot_id or (r.product_id.tracking and not r.lot_id)):
+                raise ValidationError(_('Accepted events require exact requirement identity.'))
             e = r.reversed_event_id
             if bool(e) != (r.event_type == 'reversal') or (e and (e == r or e.session_id != r.session_id or e.result != 'accepted' or e.event_type != 'scan' or e.packing_line_id != r.packing_line_id or e.quantity != r.quantity)):
                 raise ValidationError(_('Invalid compensating event.'))
@@ -331,8 +373,20 @@ class Evidence(models.Model):
             a = r.attachment_id
             if r.parcel_id.session_id != r.session_id or a.company_id != r.company_id or a.public or a.access_token or a.res_model != r._name or a.res_id != r.id:
                 raise ValidationError(_('Evidence requires private, exclusively owned attachment storage.'))
+            raw = a.raw or b''
+            if not raw or hashlib.sha256(raw).hexdigest() != r.content_checksum or len(raw) != r.byte_size or a.mimetype != r.mimetype or a.name != r.filename:
+                raise ValidationError(_('Evidence metadata or checksum does not match stored content.'))
+            try:
+                with Image.open(io.BytesIO(raw)) as image:
+                    if image.width * image.height > 25000000 or image.format not in ('JPEG','PNG','WEBP'):
+                        raise ValueError('Invalid image')
+                    image.verify()
+            except Exception as error:
+                raise ValidationError(_('Invalid or oversized evidence image.')) from error
             if a.mimetype not in ('image/jpeg','image/png','image/webp') or a.file_size > 10 * 1024 * 1024:
                 raise ValidationError(_('Images must be JPEG, PNG or WebP up to 10 MiB.'))
+
+    _attachment_unique = models.Constraint('UNIQUE(attachment_id)', 'An attachment can belong to only one evidence record.')
 
 
 class ExceptionRecord(models.Model):
@@ -353,6 +407,15 @@ class ExceptionRecord(models.Model):
     approved_at = fields.Datetime()
     approval_snapshot = fields.Json()
     approval_fingerprint = fields.Char()
+
+    @api.constrains('parcel_id', 'session_id', 'state', 'exception_type')
+    def _exception_integrity(self):
+        for record in self:
+            if record.parcel_id and record.parcel_id.session_id != record.session_id:
+                raise ValidationError(_('Exception parcel does not match session.'))
+            if record.state == 'approved':
+                raise ValidationError(_('Exception approval is unavailable in Phase 1.'))
+
 
 
 class Attachment(models.Model):
@@ -391,7 +454,7 @@ class Picking(models.Model):
             r.packing_session_count = len(sessions)
             r.current_packing_session_id = sessions.filtered(lambda s: s.state not in ('cancelled','superseded'))[:1]
             r.packing_requirement_configured = r.state not in ('done','cancel') and bool(self.env['gt.packing.policy'].search_count([('operation_type_id','=',r.picking_type_id.id),('company_id','=',r.company_id.id),('active','=',True)]))
-            r.packing_status_summary = _('Foundation only — delivery enforcement unavailable')
+            r.packing_status_summary = _('Foundation only â€” delivery enforcement unavailable')
 
     def action_packing_sessions(self):
         self.ensure_one()
