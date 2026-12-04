@@ -177,7 +177,7 @@ class Session(models.Model):
     def _summary(self):
         for r in self:
             r.required_qty_summary = _('%s requirement lines', len(r.line_ids))
-            r.verified_qty_summary = _('%s fully verified lines', len(r.line_ids.filtered(lambda l: l.expected_qty > 0 and l.expected_qty == l.verified_qty)))
+            r.verified_qty_summary = _('%s fully verified lines', len(r.line_ids.filtered(lambda l: l.expected_qty > 0 and not l.product_uom_id.compare(l.expected_qty, l.verified_qty))))
 
     def _delivery_facts(self):
         self.ensure_one()
@@ -300,11 +300,11 @@ class Line(models.Model):
     def _quantities(self):
         for r in self:
             finite([r.expected_qty,r.verified_qty,r.unit_weight_snapshot])
-            if r.expected_qty > r.stock_move_id.product_uom_qty or r.verified_qty > r.expected_qty or r.stock_move_id.picking_id != r.session_id.picking_id or r.product_id != r.stock_move_id.product_id or r.product_uom_id != r.stock_move_id.uom_id:
+            if r.product_uom_id.compare(r.expected_qty, r.stock_move_id.product_uom_qty) > 0 or r.product_uom_id.compare(r.verified_qty, r.expected_qty) > 0 or r.stock_move_id.picking_id != r.session_id.picking_id or r.product_id != r.stock_move_id.product_id or r.product_uom_id != r.stock_move_id.uom_id:
                 raise ValidationError(_('Invalid requirement identity or quantity.'))
             r._normalized_qty(r.expected_qty)
             peers = self.search([('session_id','=',r.session_id.id),('stock_move_id','=',r.stock_move_id.id)])
-            if sum(peers.mapped('expected_qty')) > r.stock_move_id.product_uom_qty or (peers.filtered('stock_move_line_id') and peers.filtered(lambda x: not x.stock_move_line_id)):
+            if r.product_uom_id.compare(sum(peers.mapped('expected_qty')), r.stock_move_id.product_uom_qty) > 0 or (peers.filtered('stock_move_line_id') and peers.filtered(lambda x: not x.stock_move_line_id)):
                 raise ValidationError(_('Requirements duplicate delivery demand.'))
             if r.tracking_snapshot == 'serial' and r.expected_qty > 1:
                 raise ValidationError(_('Serial requirements must identify a single unit.'))
@@ -330,7 +330,7 @@ class Allocation(models.Model):
             finite([r.quantity])
             if r.parcel_id.session_id != r.session_id or r.packing_line_id.session_id != r.session_id:
                 raise ValidationError(_('Allocation parents must share a session.'))
-            if sum(r.packing_line_id.allocation_ids.mapped('quantity')) > r.packing_line_id.expected_qty:
+            if r.packing_line_id.product_uom_id.compare(sum(r.packing_line_id.allocation_ids.mapped('quantity')), r.packing_line_id.expected_qty) > 0:
                 raise ValidationError(_('Allocation exceeds requirement.'))
 
 
