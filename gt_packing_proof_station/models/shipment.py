@@ -344,6 +344,14 @@ class TrackingEvent(models.Model):
     reason = fields.Text(required=True)
 
 
+class Evidence(models.Model):
+    _inherit = 'gt.packing.evidence'
+    picking_id = fields.Many2one(related='session_id.picking_id', store=True, index=True)
+    customer_id = fields.Many2one(related='session_id.picking_id.partner_id', store=True, index=True)
+    warehouse_id = fields.Many2one(related='session_id.station_id.warehouse_id', store=True, index=True)
+    shipment_state = fields.Selection(related='session_id.state', store=True, index=True)
+
+
 class Picking(models.Model):
     _inherit = 'stock.picking'
     packing_enforced = fields.Boolean(compute='_packing_completion_info', groups='gt_packing_proof_station.group_operator')

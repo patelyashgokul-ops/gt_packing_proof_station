@@ -38,3 +38,14 @@ parent_weight,Parent authorization weight,gt.packing.weight,,crud,"[('session_id
 access_weight,Read weight,gt.packing.weight,group_operator,r,"[('session_id.station_id.authorized_user_ids','in',[user.id])] if user.has_group('stock.group_stock_user') else [('id','=',0)]"
 review_weight,Review weight,gt.packing.weight,group_supervisor,r,"[] if user.has_group('stock.group_stock_user') else [('id','=',0)]"
 access_decision,Exception decision wizard,gt.packing.exception.decision,group_operator,crud,
+company_audit_event,Company isolation audit.event,gt.packing.audit.event,,crud,"[('company_id','in',company_ids)]"
+parent_audit_event,Parent authorization audit.event,gt.packing.audit.event,,crud,"[('session_id','access','read')]"
+read_audit_event,Read audit.event,gt.packing.audit.event,group_operator,r,"[('session_id','access','read')]"
+company_shipment_snapshot,Company isolation shipment.snapshot,gt.packing.shipment.snapshot,,crud,"[('company_id','in',company_ids)]"
+parent_shipment_snapshot,Parent authorization shipment.snapshot,gt.packing.shipment.snapshot,,crud,"[('session_id','access','read')]"
+read_shipment_snapshot,Read shipment.snapshot,gt.packing.shipment.snapshot,group_operator,r,"[('session_id','access','read')]"
+company_tracking_event,Company isolation tracking.event,gt.packing.tracking.event,,crud,"[('company_id','in',company_ids)]"
+parent_tracking_event,Parent authorization tracking.event,gt.packing.tracking.event,,crud,"[('session_id','access','read')]"
+read_tracking_event,Read tracking.event,gt.packing.tracking.event,group_operator,r,"[('session_id','access','read')]"
+company_policy_event,Policy event company,gt.packing.policy.event,,crud,"[('company_id','in',company_ids)]"
+read_policy_event,Read policy events,gt.packing.policy.event,group_manager,r,
