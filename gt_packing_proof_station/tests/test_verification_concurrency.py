@@ -123,8 +123,16 @@ class TestVerificationConcurrency(unittest.TestCase):
                 self.assertEqual(session.state, 'cancelled')
                 self.assertLessEqual(len(parcel.evidence_ids), 1)
             elif kind == 'reopen_verify':
-                self.assertEqual(session.state, 'review')
-                self.assertFalse(session.final_fingerprint)
+                actions = [event['action'] for event in session.workflow_history]
+                if session.state == 'verified':
+                    # Reopening may serialize first; a subsequent fresh verification is valid.
+                    self.assertEqual(actions[-2:], ['reopen_verification', 'verified'])
+                    self.assertTrue(session.final_fingerprint)
+                    self.assertTrue(session.with_user(fixture['users'][0]).evaluate_readiness()['ready'])
+                else:
+                    self.assertEqual(session.state, 'review')
+                    self.assertEqual(actions[-1], 'reopen_verification')
+                    self.assertFalse(session.final_fingerprint)
             elif kind == 'replace_approve':
                 self.assertFalse(session.exception_ids.filtered(lambda e: e.exception_type == 'missing_photo' and e.state == 'approved'))
                 self.assertEqual(len(parcel.evidence_ids), 1)
