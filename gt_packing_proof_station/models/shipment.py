@@ -51,6 +51,7 @@ class Policy(models.Model):
     _inherit = 'gt.packing.policy'
     delivery_enforcement = fields.Boolean(default=False, copy=False,
         help='Release-gated. Active configuration alone does not enable stock completion enforcement.')
+    configuration_revision = fields.Integer(default=1, readonly=True, copy=False)
 
     @api.model
     def _enforcement_release_ready(self):
@@ -58,7 +59,8 @@ class Policy(models.Model):
         return False
 
     def _snapshot(self):
-        return dict(super()._snapshot(), delivery_enforcement=self.delivery_enforcement)
+        return dict(super()._snapshot(), delivery_enforcement=self.delivery_enforcement,
+            configuration_revision=self.configuration_revision)
 
     @api.constrains('delivery_enforcement', 'active', 'operation_type_id', 'require_item_verification')
     def _enforcement_configuration(self):
@@ -84,6 +86,27 @@ class Policy(models.Model):
             self.env['gt.packing.policy.event']._record(policy, before[policy.id], policy._snapshot())
         return result
 
+    def revise_requirements(self, changes, reason):
+        self.ensure_one()
+        self.check_access('write')
+        if not self.env.user.has_group('gt_packing_proof_station.group_manager'):
+            raise AccessError(_('Packing manager required.'))
+        if not isinstance(reason, str) or len(reason.strip()) < 10:
+            raise ValidationError(_('A meaningful policy revision reason is required.'))
+        allowed = set(self._snapshot()) - {'delivery_enforcement', 'configuration_revision'}
+        if not isinstance(changes, dict) or not changes or set(changes) - allowed:
+            raise ValidationError(_('Only packing requirement values can be revised.'))
+        # Same company/operation scope; never mutate historical session snapshots.
+        pickings = self.env['stock.picking'].search([('company_id', '=', self.company_id.id),
+            ('picking_type_id', '=', self.operation_type_id.id), ('state', 'not in', ['done', 'cancel'])], order='id')
+        pickings._packing_lock()
+        self.env.cr.execute('SELECT id FROM gt_packing_policy WHERE id=%s FOR UPDATE', [self.id])
+        before = dict(self._snapshot(), active=self.active)
+        with self.env.cr.savepoint():
+            super(Policy, self).write(dict(changes, configuration_revision=self.configuration_revision + 1))
+            self.env['gt.packing.policy.event']._record(self, before, self._snapshot(), reason)
+        return True
+
     @api.model_create_multi
     def create(self, vals_list):
         records = super().create(vals_list)
@@ -103,13 +126,14 @@ class PolicyEvent(models.Model):
     event_timestamp = fields.Datetime(required=True)
     previous_values = fields.Json()
     new_values = fields.Json()
+    reason = fields.Text()
 
     @api.model
-    def _record(self, policy, before, after):
+    def _record(self, policy, before, after, reason=''):
         return super(PolicyEvent, self.sudo()).create({'policy_id': policy.id,
             'company_id': policy.company_id.id, 'operation_type_id': policy.operation_type_id.id,
             'actor_id': self.env.uid, 'event_timestamp': fields.Datetime.now(),
-            'previous_values': before, 'new_values': dict(after, active=policy.active)})
+            'previous_values': before, 'new_values': dict(after, active=policy.active), 'reason': reason})
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -146,6 +170,20 @@ class Session(models.Model):
     _inherit = 'gt.packing.session'
     shipment_snapshot_ids = fields.One2many('gt.packing.shipment.snapshot', 'session_id')
     audit_event_ids = fields.One2many('gt.packing.audit.event', 'session_id')
+
+    def create_packing_revision(self, reason):
+        self.ensure_one()
+        self._lock()
+        if not self.env.user.has_group('gt_packing_proof_station.group_supervisor'):
+            raise AccessError(_('Packing supervisor required.'))
+        if self.state not in ('draft', 'packing', 'review', 'verified') or not isinstance(reason, str) or len(reason.strip()) < 10:
+            raise ValidationError(_('An active uncompleted session and meaningful revision reason are required.'))
+        with self.env.cr.savepoint():
+            if self.state == 'verified':
+                self.reopen_verification(reason)
+            self.cancel_session(reason)
+            result = self.start_packing(self.picking_id.id, self.station_id.id)
+        return result
 
     def _delivery_facts(self):
         facts = super()._delivery_facts()
@@ -540,6 +578,10 @@ class Picking(models.Model):
     def _packing_precheck(self):
         required = self.filtered(lambda p: p.state not in ('done', 'cancel'))._packing_required()
         required._packing_lock()
+        if required:
+            self.env.cr.execute('SELECT id FROM gt_packing_policy WHERE company_id IN %s AND operation_type_id IN %s ORDER BY id FOR SHARE',
+                [tuple(required.company_id.ids), tuple(required.picking_type_id.ids)])
+            self.env['gt.packing.policy'].invalidate_model()
         result = []
         for picking in required:
             if (not picking.picking_type_id.warehouse_id or picking.location_id.usage != 'internal'
