@@ -1,0 +1,14 @@
+<odoo>
+  <record id="action_packing_station" model="ir.actions.client"><field name="name">Packing Station</field><field name="tag">gt_packing_station</field></record>
+  <menuitem id="menu_packing_station" name="Packing Station" parent="menu_root" action="action_packing_station" sequence="1" groups="gt_packing_proof_station.group_operator"/>
+  <menuitem id="menu_pending_deliveries" name="Pending Deliveries" parent="menu_root" action="action_packing_station" sequence="2" groups="gt_packing_proof_station.group_operator"/>
+  <record id="session_workflow_form" model="ir.ui.view">
+    <field name="name">gt.packing.session.workflow</field><field name="model">gt.packing.session</field><field name="inherit_id" ref="session_form"/>
+    <field name="arch" type="xml"><xpath expr="//form/sheet" position="before"><header><button name="action_station" type="object" string="Open Packing Station" class="btn-primary"/></header></xpath></field>
+  </record>
+  <record id="policy_workflow_form" model="ir.ui.view">
+    <field name="name">gt.packing.policy.workflow</field><field name="model">gt.packing.policy</field><field name="inherit_id" ref="policy_form"/>
+    <field name="arch" type="xml"><xpath expr="//field[@name='require_item_verification']" position="after"><field name="allow_quantity_entry"/><field name="allow_manual_verification"/></xpath>
+      <xpath expr="//div[@role='alert']" position="replace"><div class="alert alert-info" role="alert">Item verification is available in Packing Station. Weight, photos and delivery completion enforcement belong to later phases.</div></xpath></field>
+  </record>
+</odoo>

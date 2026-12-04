@@ -1,0 +1,116 @@
+/** @odoo-module **/
+import { Component, onWillStart, useRef, useState } from "@odoo/owl";
+import { registry } from "@web/core/registry";
+import { useService } from "@web/core/utils/hooks";
+import { router } from "@web/core/browser/router";
+import { _t } from "@web/core/l10n/translation";
+
+export class PackingStation extends Component {
+    static template = "gt_packing_proof_station.Station";
+    static props = ["*"];
+    setup() {
+        this.orm = useService("orm");
+        this.notification = useService("notification");
+        this.input = useRef("barcode");
+        this.state = useState({ stations: [], station: "", query: "", results: [], session: null,
+            parcel: "", barcode: "", lot: "", quantity: 1, busy: false, message: "", success: false,
+            pending: null, parcelName: "", reason: "", destination: "", manualProduct: "" });
+        onWillStart(async () => {
+            this.state.stations = await this.orm.call("gt.packing.session", "station_options", []);
+            this.state.station = String(this.state.stations[0]?.id || "");
+            const id = this.props.action.params?.session_id || Number(router.current.packing_session_id);
+            if (id) {
+                await this.run(async () => this.setSession(await this.call("station_state", [], id)));
+            }
+        });
+    }
+    async call(method, args = [], id = this.state.session?.id) {
+        return this.orm.call("gt.packing.session", method, [[id], ...args]);
+    }
+    setSession(value) {
+        this.state.session = value;
+        this.state.station = String(value.station_id);
+        if (!value.parcels.some((p) => String(p.id) === this.state.parcel)) {
+            this.state.parcel = String(value.parcels[0]?.id || "");
+        }
+        router.pushState({ packing_session_id: value.id });
+    }
+    async run(task) {
+        if (this.state.busy) { return; }
+        this.state.busy = true;
+        try { await task(); }
+        catch (error) {
+            this.state.message = error.data?.message || error.message || _t("Connection failed. Retry the pending request.");
+            this.state.success = false;
+            this.notification.add(this.state.message, { type: "danger" });
+        } finally { this.state.busy = false; }
+    }
+    async search() {
+        if (this.state.pending) { return; }
+        await this.run(async () => {
+            this.state.results = await this.orm.call("gt.packing.session", "delivery_search",
+                [Number(this.state.station), this.state.query]);
+        });
+    }
+    async start(id) {
+        if (this.state.pending) { return; }
+        await this.run(async () => {
+            this.setSession(await this.orm.call("gt.packing.session", "start_packing", [id, Number(this.state.station)]));
+            this.state.results = [];
+            this.state.message = _t("Packing session ready. Select a parcel and scan.");
+            this.state.success = true;
+        });
+        this.focus();
+    }
+    focus() { this.input.el?.focus(); }
+    async scan(manual = false) {
+        if (this.state.busy || !this.state.parcel || !this.state.session) { return; }
+        // Keep the complete original payload after uncertain RPC failure. No new UUID until acknowledged.
+        if (!this.state.pending) {
+            this.state.pending = { session: this.state.session.id,
+                args: [Number(this.state.parcel), this.state.barcode, crypto.randomUUID(),
+                    Number(this.state.quantity), this.state.lot, false,
+                    manual ? Number(this.state.manualProduct) : false, manual ? "manual" : "scan", this.state.reason] };
+        }
+        await this.run(async () => {
+            const pending = this.state.pending;
+            const result = await this.call("process_barcode", pending.args, pending.session);
+            this.state.pending = null;
+            if (this.state.session.id !== pending.session) { return; }
+            this.state.message = result.message;
+            this.state.success = result.accepted;
+            this.state.barcode = "";
+            this.state.lot = "";
+            this.setSession(await this.call("station_state"));
+        });
+        this.focus();
+    }
+    async parcel(action) {
+        await this.run(async () => {
+            this.setSession(await this.call("parcel_action", [action, Number(this.state.parcel) || false, this.state.parcelName]));
+            this.state.parcelName = "";
+        });
+        this.focus();
+    }
+    async correction(id, move = false) {
+        await this.run(async () => this.setSession(await this.call("correct_scan",
+            [id, this.state.reason, move ? Number(this.state.destination) : false])));
+    }
+    async workflow(method) {
+        await this.run(async () => {
+            const result = await this.call(method, ["cancel_session", "supersede_session"].includes(method) ? [this.state.reason] : []);
+            if (method === "review_items") {
+                this.state.message = result.message;
+                this.state.success = result.ok;
+                this.setSession(await this.call("station_state"));
+            } else { this.setSession(result); }
+        });
+    }
+    get activeContents() {
+        return this.state.session?.parcels.find((p) => String(p.id) === this.state.parcel)?.contents || [];
+    }
+    get locked() {
+        return this.state.busy || Boolean(this.state.pending);
+    }
+}
+registry.category("actions").add("gt_packing_station", PackingStation);

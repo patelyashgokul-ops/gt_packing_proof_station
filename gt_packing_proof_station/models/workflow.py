@@ -510,7 +510,7 @@ class ExceptionRecord(models.Model):
     _inherit = 'gt.packing.exception'
     exception_type = fields.Selection(selection_add=[('ambiguous_barcode', 'Ambiguous Barcode'),
         ('invalid_uom', 'Invalid UoM'), ('lot_mismatch', 'Lot Mismatch'), ('serial_mismatch', 'Serial Mismatch'),
-        ('duplicate_serial', 'Duplicate Serial')], ondelete={x: 'restrict' for x in
+        ('duplicate_serial', 'Duplicate Serial')], ondelete={x: 'set unknown_barcode' for x in
         ['ambiguous_barcode', 'invalid_uom', 'lot_mismatch', 'serial_mismatch', 'duplicate_serial']})
 
 
