@@ -99,9 +99,6 @@ class Dashboard(models.AbstractModel):
         warehouse = selected.get('warehouse_id')
         if warehouse and any(selected.get(k) and selected[k].warehouse_id != warehouse for k in ('station_id', 'operation_id')):
             raise ValidationError(_('Station and operation must belong to the selected warehouse.'))
-        operator = selected.get('operator_id')
-        if operator and not self.env['gt.packing.session'].search_count([('company_id', 'in', companies.ids), ('operator_id', '=', operator.id)]):
-            raise AccessError(_('Operator has no accessible sessions in this scope.'))
         zone = pytz.timezone(self.env.user.tz or 'UTC')
         today = datetime.now(zone).date()
         period = values.get('period', 'last30')
@@ -122,6 +119,8 @@ class Dashboard(models.AbstractModel):
                           ('operation_id', 'picking_id.picking_type_id'), ('operator_id', 'operator_id')]:
             if selected.get(key):
                 scope.append((path, '=', selected[key].id))
+        if selected.get('operator_id') and not self.env['gt.packing.session'].search_count(scope):
+            raise AccessError(_('Operator has no accessible sessions in this scope.'))
         return selected, companies, scope, dates, start, end
 
     @api.model
@@ -132,7 +131,7 @@ class Dashboard(models.AbstractModel):
         station_domain = [('company_id', 'in', companies.ids)]
         if selected.get('warehouse_id'):
             station_domain.append(('warehouse_id', '=', selected['warehouse_id'].id))
-        operators = self.env['gt.packing.session']._read_group([('company_id', 'in', companies.ids)], ['operator_id'], [])
+        operators = self.env['gt.packing.session']._read_group([term for term in scope if term[0] != 'operator_id'], ['operator_id'], [])
         return {'companies': options(self.env.companies), 'warehouses': options(warehouses),
                 'stations': options(self.env['gt.packing.station'].search(station_domain)),
                 'operations': options(self.env['stock.picking.type'].search(station_domain + [('code', '=', 'outgoing')])),
