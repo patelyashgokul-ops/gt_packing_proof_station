@@ -153,9 +153,9 @@ class Session(models.Model):
                           operator_id=self.env.uid, started_at=fields.Datetime.now(), state='draft',
                           revision=previous.revision + 1 if previous else 1,
                           policy_id=policy.id, policy_snapshot=policy._snapshot() if policy else {})
+            facts = self.new({'picking_id': picking.id})._delivery_facts()
+            values.update(delivery_snapshot=facts, snapshot_fingerprint=fingerprint(facts))
             record = super(Audit, self).create([values])
-            facts = record._delivery_facts()
-            super(Audit, record).write({'delivery_snapshot': facts, 'snapshot_fingerprint': fingerprint(facts)})
             records |= record
         return records
 

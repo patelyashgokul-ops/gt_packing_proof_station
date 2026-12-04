@@ -1,1 +1,522 @@
-<odoo><record id="station_list" model="ir.ui.view"><field name="name">gt.packing.station.list</field><field name="model">gt.packing.station</field><field name="arch" type="xml"><list><field name="name"/><field name="code"/><field name="active"/><field name="company_id"/><field name="warehouse_id"/><field name="authorized_user_ids"/><field name="operation_type_ids"/></list></field></record><record id="station_form" model="ir.ui.view"><field name="name">gt.packing.station.form</field><field name="model">gt.packing.station</field><field name="arch" type="xml"><form><sheet><group><field name="name"/><field name="code"/><field name="active"/><field name="company_id"/><field name="warehouse_id"/><field name="authorized_user_ids"/><field name="operation_type_ids"/></group></sheet></form></field></record><record id="station_search" model="ir.ui.view"><field name="name">gt.packing.station.search</field><field name="model">gt.packing.station</field><field name="arch" type="xml"><search><field name="name"/><field name="company_id"/><filter name="company" string="Company" context="{'group_by':'company_id'}"/></search></field></record><record id="action_station" model="ir.actions.act_window"><field name="name">Packing Stations</field><field name="res_model">gt.packing.station</field><field name="view_mode">list,form</field><field name="help" type="html"><p>Phase 1 foundation. Controlled operational workflows will be provided in later phases.</p></field></record><record id="policy_list" model="ir.ui.view"><field name="name">gt.packing.policy.list</field><field name="model">gt.packing.policy</field><field name="arch" type="xml"><list><field name="name"/><field name="active"/><field name="company_id"/><field name="operation_type_id"/><field name="require_item_verification"/><field name="require_weight_check"/><field name="require_open_box_photo"/></list></field></record><record id="policy_form" model="ir.ui.view"><field name="name">gt.packing.policy.form</field><field name="model">gt.packing.policy</field><field name="arch" type="xml"><form><sheet><group><field name="name"/><field name="active"/><field name="company_id"/><field name="operation_type_id"/><field name="require_item_verification"/><field name="require_weight_check"/><field name="require_open_box_photo"/><field name="require_sealed_parcel_photo"/><field name="require_shipping_label_photo"/><field name="weight_tolerance_mode"/><field name="weight_tolerance_percent"/><field name="weight_tolerance_kg"/><field name="default_packaging_weight_kg"/><field name="allow_weight_exception_approval"/><field name="allow_missing_weight_exception_approval"/><field name="allow_missing_photo_exception_approval"/></group></sheet></form></field></record><record id="policy_search" model="ir.ui.view"><field name="name">gt.packing.policy.search</field><field name="model">gt.packing.policy</field><field name="arch" type="xml"><search><field name="name"/><field name="company_id"/><filter name="company" string="Company" context="{'group_by':'company_id'}"/></search></field></record><record id="action_policy" model="ir.actions.act_window"><field name="name">Packing Policys</field><field name="res_model">gt.packing.policy</field><field name="view_mode">list,form</field><field name="help" type="html"><p>Phase 1 foundation. Controlled operational workflows will be provided in later phases.</p></field></record><record id="session_list" model="ir.ui.view"><field name="name">gt.packing.session.list</field><field name="model">gt.packing.session</field><field name="arch" type="xml"><list create="false" edit="false" delete="false"><field name="name"/><field name="company_id"/><field name="picking_id"/><field name="station_id"/><field name="revision"/><field name="operator_id"/><field name="state"/></list></field></record><record id="session_form" model="ir.ui.view"><field name="name">gt.packing.session.form</field><field name="model">gt.packing.session</field><field name="arch" type="xml"><form create="false" edit="false" delete="false"><sheet><group><field name="name"/><field name="company_id"/><field name="picking_id"/><field name="station_id"/><field name="revision"/><field name="operator_id"/><field name="state"/><field name="started_at"/><field name="completed_at"/><field name="required_qty_summary"/><field name="verified_qty_summary"/><field name="policy_snapshot"/><field name="delivery_snapshot"/><field name="delivery_changed"/><field name="notes"/></group></sheet></form></field></record><record id="session_search" model="ir.ui.view"><field name="name">gt.packing.session.search</field><field name="model">gt.packing.session</field><field name="arch" type="xml"><search><field name="name"/><field name="company_id"/><filter name="company" string="Company" context="{'group_by':'company_id'}"/></search></field></record><record id="action_session" model="ir.actions.act_window"><field name="name">Packing Sessions</field><field name="res_model">gt.packing.session</field><field name="view_mode">list,form</field><field name="help" type="html"><p>Phase 1 foundation. Controlled operational workflows will be provided in later phases.</p></field></record><record id="parcel_list" model="ir.ui.view"><field name="name">gt.packing.parcel.list</field><field name="model">gt.packing.parcel</field><field name="arch" type="xml"><list create="false" edit="false" delete="false"><field name="name"/><field name="session_id"/><field name="company_id"/><field name="parcel_reference"/><field name="native_package_id"/><field name="actual_weight_recorded"/><field name="actual_weight_kg"/></list></field></record><record id="parcel_form" model="ir.ui.view"><field name="name">gt.packing.parcel.form</field><field name="model">gt.packing.parcel</field><field name="arch" type="xml"><form create="false" edit="false" delete="false"><sheet><group><field name="name"/><field name="session_id"/><field name="company_id"/><field name="parcel_reference"/><field name="native_package_id"/><field name="actual_weight_recorded"/><field name="actual_weight_kg"/><field name="weight_status"/></group></sheet></form></field></record><record id="parcel_search" model="ir.ui.view"><field name="name">gt.packing.parcel.search</field><field name="model">gt.packing.parcel</field><field name="arch" type="xml"><search><field name="name"/><field name="company_id"/><filter name="company" string="Company" context="{'group_by':'company_id'}"/></search></field></record><record id="action_parcel" model="ir.actions.act_window"><field name="name">Packing Parcels</field><field name="res_model">gt.packing.parcel</field><field name="view_mode">list,form</field><field name="help" type="html"><p>Phase 1 foundation. Controlled operational workflows will be provided in later phases.</p></field></record><record id="line_list" model="ir.ui.view"><field name="name">gt.packing.line.list</field><field name="model">gt.packing.line</field><field name="arch" type="xml"><list create="false" edit="false" delete="false"><field name="session_id"/><field name="company_id"/><field name="product_id"/><field name="product_uom_id"/><field name="expected_qty"/><field name="verified_qty"/><field name="lot_id"/></list></field></record><record id="line_form" model="ir.ui.view"><field name="name">gt.packing.line.form</field><field name="model">gt.packing.line</field><field name="arch" type="xml"><form create="false" edit="false" delete="false"><sheet><group><field name="session_id"/><field name="company_id"/><field name="product_id"/><field name="product_uom_id"/><field name="expected_qty"/><field name="verified_qty"/><field name="lot_id"/><field name="verification_status"/></group></sheet></form></field></record><record id="line_search" model="ir.ui.view"><field name="name">gt.packing.line.search</field><field name="model">gt.packing.line</field><field name="arch" type="xml"><search><field name="session_id"/><field name="company_id"/><filter name="company" string="Company" context="{'group_by':'company_id'}"/></search></field></record><record id="action_line" model="ir.actions.act_window"><field name="name">Packing Lines</field><field name="res_model">gt.packing.line</field><field name="view_mode">list,form</field><field name="help" type="html"><p>Phase 1 foundation. Controlled operational workflows will be provided in later phases.</p></field></record><record id="allocation_list" model="ir.ui.view"><field name="name">gt.packing.allocation.list</field><field name="model">gt.packing.allocation</field><field name="arch" type="xml"><list create="false" edit="false" delete="false"><field name="session_id"/><field name="company_id"/><field name="parcel_id"/><field name="packing_line_id"/><field name="quantity"/></list></field></record><record id="allocation_form" model="ir.ui.view"><field name="name">gt.packing.allocation.form</field><field name="model">gt.packing.allocation</field><field name="arch" type="xml"><form create="false" edit="false" delete="false"><sheet><group><field name="session_id"/><field name="company_id"/><field name="parcel_id"/><field name="packing_line_id"/><field name="quantity"/></group></sheet></form></field></record><record id="allocation_search" model="ir.ui.view"><field name="name">gt.packing.allocation.search</field><field name="model">gt.packing.allocation</field><field name="arch" type="xml"><search><field name="session_id"/><field name="company_id"/><filter name="company" string="Company" context="{'group_by':'company_id'}"/></search></field></record><record id="action_allocation" model="ir.actions.act_window"><field name="name">Parcel Allocations</field><field name="res_model">gt.packing.allocation</field><field name="view_mode">list,form</field><field name="help" type="html"><p>Phase 1 foundation. Controlled operational workflows will be provided in later phases.</p></field></record><record id="scan_list" model="ir.ui.view"><field name="name">gt.packing.scan.list</field><field name="model">gt.packing.scan</field><field name="arch" type="xml"><list create="false" edit="false" delete="false"><field name="session_id"/><field name="company_id"/><field name="barcode"/><field name="result"/><field name="quantity"/><field name="operator_id"/><field name="scanned_at"/></list></field></record><record id="scan_form" model="ir.ui.view"><field name="name">gt.packing.scan.form</field><field name="model">gt.packing.scan</field><field name="arch" type="xml"><form create="false" edit="false" delete="false"><sheet><group><field name="session_id"/><field name="company_id"/><field name="barcode"/><field name="result"/><field name="quantity"/><field name="operator_id"/><field name="scanned_at"/><field name="request_uuid"/></group></sheet></form></field></record><record id="scan_search" model="ir.ui.view"><field name="name">gt.packing.scan.search</field><field name="model">gt.packing.scan</field><field name="arch" type="xml"><search><field name="session_id"/><field name="company_id"/><filter name="company" string="Company" context="{'group_by':'company_id'}"/></search></field></record><record id="action_scan" model="ir.actions.act_window"><field name="name">Scan History</field><field name="res_model">gt.packing.scan</field><field name="view_mode">list,form</field><field name="help" type="html"><p>Phase 1 foundation. Controlled operational workflows will be provided in later phases.</p></field></record><record id="evidence_list" model="ir.ui.view"><field name="name">gt.packing.evidence.list</field><field name="model">gt.packing.evidence</field><field name="arch" type="xml"><list create="false" edit="false" delete="false"><field name="session_id"/><field name="company_id"/><field name="parcel_id"/><field name="evidence_type"/><field name="filename"/><field name="mimetype"/><field name="byte_size"/></list></field></record><record id="evidence_form" model="ir.ui.view"><field name="name">gt.packing.evidence.form</field><field name="model">gt.packing.evidence</field><field name="arch" type="xml"><form create="false" edit="false" delete="false"><sheet><group><field name="session_id"/><field name="company_id"/><field name="parcel_id"/><field name="evidence_type"/><field name="filename"/><field name="mimetype"/><field name="byte_size"/><field name="content_checksum"/><field name="uploaded_by"/><field name="uploaded_at"/></group></sheet></form></field></record><record id="evidence_search" model="ir.ui.view"><field name="name">gt.packing.evidence.search</field><field name="model">gt.packing.evidence</field><field name="arch" type="xml"><search><field name="session_id"/><field name="company_id"/><filter name="company" string="Company" context="{'group_by':'company_id'}"/></search></field></record><record id="action_evidence" model="ir.actions.act_window"><field name="name">Packing Evidence</field><field name="res_model">gt.packing.evidence</field><field name="view_mode">list,form</field><field name="help" type="html"><p>Phase 1 foundation. Controlled operational workflows will be provided in later phases.</p></field></record><record id="exception_list" model="ir.ui.view"><field name="name">gt.packing.exception.list</field><field name="model">gt.packing.exception</field><field name="arch" type="xml"><list create="false" edit="false" delete="false"><field name="session_id"/><field name="company_id"/><field name="exception_type"/><field name="severity"/><field name="state"/><field name="description"/><field name="detected_at"/></list></field></record><record id="exception_form" model="ir.ui.view"><field name="name">gt.packing.exception.form</field><field name="model">gt.packing.exception</field><field name="arch" type="xml"><form create="false" edit="false" delete="false"><sheet><group><field name="session_id"/><field name="company_id"/><field name="exception_type"/><field name="severity"/><field name="state"/><field name="description"/><field name="detected_at"/><field name="detected_by"/></group></sheet></form></field></record><record id="exception_search" model="ir.ui.view"><field name="name">gt.packing.exception.search</field><field name="model">gt.packing.exception</field><field name="arch" type="xml"><search><field name="session_id"/><field name="company_id"/><filter name="company" string="Company" context="{'group_by':'company_id'}"/></search></field></record><record id="action_exception" model="ir.actions.act_window"><field name="name">Exceptions</field><field name="res_model">gt.packing.exception</field><field name="view_mode">list,form</field><field name="help" type="html"><p>Phase 1 foundation. Controlled operational workflows will be provided in later phases.</p></field></record><menuitem id="menu_root" name="Packing Proof" groups="group_operator"/><menuitem id="menu_config" name="Configuration" parent="menu_root" groups="group_manager"/><menuitem id="menu_station" name="Station Records" parent="menu_config" action="action_station" groups="group_manager"/><menuitem id="menu_policy" name="Policy Records" parent="menu_config" action="action_policy" groups="group_manager"/><menuitem id="menu_session" name="Session Records" parent="menu_root" action="action_session" groups="group_operator"/><menuitem id="menu_parcel" name="Parcel Records" parent="menu_root" action="action_parcel" groups="group_operator"/><menuitem id="menu_line" name="Line Records" parent="menu_root" action="action_line" groups="group_operator"/><menuitem id="menu_allocation" name="Allocation Records" parent="menu_root" action="action_allocation" groups="group_operator"/><menuitem id="menu_scan" name="Scan Records" parent="menu_root" action="action_scan" groups="group_operator"/><menuitem id="menu_evidence" name="Evidence Records" parent="menu_root" action="action_evidence" groups="group_operator"/><menuitem id="menu_exception" name="Exception Records" parent="menu_root" action="action_exception" groups="group_operator"/><record id="picking_form" model="ir.ui.view"><field name="name">stock.picking.packing.foundation</field><field name="model">stock.picking</field><field name="inherit_id" ref="stock.view_picking_form"/><field name="arch" type="xml"><xpath expr="//div[@name='button_box']" position="inside"><button name="action_packing_sessions" type="object" class="oe_stat_button" icon="fa-archive" groups="group_operator"><field name="packing_session_count" widget="statinfo" string="Packing Sessions"/></button></xpath></field></record></odoo>
+<odoo>
+  <record id="station_list" model="ir.ui.view">
+    <field name="name">gt.packing.station.list</field>
+    <field name="model">gt.packing.station</field>
+    <field name="arch" type="xml">
+      <list>
+        <field name="name"/>
+        <field name="code"/>
+        <field name="active"/>
+        <field name="company_id"/>
+        <field name="warehouse_id"/>
+        <field name="authorized_user_ids"/>
+        <field name="operation_type_ids"/>
+      </list>
+    </field>
+  </record>
+  <record id="station_form" model="ir.ui.view">
+    <field name="name">gt.packing.station.form</field>
+    <field name="model">gt.packing.station</field>
+    <field name="arch" type="xml">
+      <form>
+        <sheet>
+          <group>
+            <field name="name"/>
+            <field name="code"/>
+            <field name="active"/>
+            <field name="company_id"/>
+            <field name="warehouse_id"/>
+            <field name="authorized_user_ids"/>
+            <field name="operation_type_ids"/>
+          </group>
+        </sheet>
+      </form>
+    </field>
+  </record>
+  <record id="station_search" model="ir.ui.view">
+    <field name="name">gt.packing.station.search</field>
+    <field name="model">gt.packing.station</field>
+    <field name="arch" type="xml">
+      <search>
+        <field name="name"/>
+        <field name="company_id"/>
+        <filter name="company" string="Company" context="{'group_by':'company_id'}"/>
+      </search>
+    </field>
+  </record>
+  <record id="action_station" model="ir.actions.act_window">
+    <field name="name">Packing Stations</field>
+    <field name="res_model">gt.packing.station</field>
+    <field name="view_mode">list,form</field>
+    <field name="help" type="html">
+      <p>Phase 1 foundation. Controlled operational workflows will be provided in later phases.</p>
+    </field>
+  </record>
+  <record id="policy_list" model="ir.ui.view">
+    <field name="name">gt.packing.policy.list</field>
+    <field name="model">gt.packing.policy</field>
+    <field name="arch" type="xml">
+      <list>
+        <field name="name"/>
+        <field name="active"/>
+        <field name="company_id"/>
+        <field name="operation_type_id"/>
+        <field name="require_item_verification"/>
+        <field name="require_weight_check"/>
+        <field name="require_open_box_photo"/>
+      </list>
+    </field>
+  </record>
+  <record id="policy_form" model="ir.ui.view">
+    <field name="name">gt.packing.policy.form</field>
+    <field name="model">gt.packing.policy</field>
+    <field name="arch" type="xml">
+      <form>
+        <sheet>
+          <group>
+            <field name="name"/>
+            <field name="active"/>
+            <field name="company_id"/>
+            <field name="operation_type_id"/>
+            <field name="require_item_verification"/>
+            <field name="require_weight_check"/>
+            <field name="require_open_box_photo"/>
+            <field name="require_sealed_parcel_photo"/>
+            <field name="require_shipping_label_photo"/>
+            <field name="weight_tolerance_mode"/>
+            <field name="weight_tolerance_percent"/>
+            <field name="weight_tolerance_kg"/>
+            <field name="default_packaging_weight_kg"/>
+            <field name="allow_weight_exception_approval"/>
+            <field name="allow_missing_weight_exception_approval"/>
+            <field name="allow_missing_photo_exception_approval"/>
+          </group>
+        </sheet>
+      </form>
+    </field>
+  </record>
+  <record id="policy_search" model="ir.ui.view">
+    <field name="name">gt.packing.policy.search</field>
+    <field name="model">gt.packing.policy</field>
+    <field name="arch" type="xml">
+      <search>
+        <field name="name"/>
+        <field name="company_id"/>
+        <filter name="company" string="Company" context="{'group_by':'company_id'}"/>
+      </search>
+    </field>
+  </record>
+  <record id="action_policy" model="ir.actions.act_window">
+    <field name="name">Packing Policys</field>
+    <field name="res_model">gt.packing.policy</field>
+    <field name="view_mode">list,form</field>
+    <field name="help" type="html">
+      <p>Phase 1 foundation. Controlled operational workflows will be provided in later phases.</p>
+    </field>
+  </record>
+  <record id="session_list" model="ir.ui.view">
+    <field name="name">gt.packing.session.list</field>
+    <field name="model">gt.packing.session</field>
+    <field name="arch" type="xml">
+      <list create="false" edit="false" delete="false">
+        <field name="name"/>
+        <field name="company_id"/>
+        <field name="picking_id"/>
+        <field name="station_id"/>
+        <field name="revision"/>
+        <field name="operator_id"/>
+        <field name="state"/>
+      </list>
+    </field>
+  </record>
+  <record id="session_form" model="ir.ui.view">
+    <field name="name">gt.packing.session.form</field>
+    <field name="model">gt.packing.session</field>
+    <field name="arch" type="xml">
+      <form create="false" edit="false" delete="false">
+        <sheet>
+          <group>
+            <field name="name"/>
+            <field name="company_id"/>
+            <field name="picking_id"/>
+            <field name="station_id"/>
+            <field name="revision"/>
+            <field name="operator_id"/>
+            <field name="state"/>
+            <field name="started_at"/>
+            <field name="completed_at"/>
+            <field name="required_qty_summary"/>
+            <field name="verified_qty_summary"/>
+            <field name="policy_snapshot"/>
+            <field name="delivery_snapshot"/>
+            <field name="delivery_changed"/>
+            <field name="notes"/>
+          </group>
+        </sheet>
+      </form>
+    </field>
+  </record>
+  <record id="session_search" model="ir.ui.view">
+    <field name="name">gt.packing.session.search</field>
+    <field name="model">gt.packing.session</field>
+    <field name="arch" type="xml">
+      <search>
+        <field name="name"/>
+        <field name="company_id"/>
+        <filter name="company" string="Company" context="{'group_by':'company_id'}"/>
+      </search>
+    </field>
+  </record>
+  <record id="action_session" model="ir.actions.act_window">
+    <field name="name">Packing Sessions</field>
+    <field name="res_model">gt.packing.session</field>
+    <field name="view_mode">list,form</field>
+    <field name="help" type="html">
+      <p>Phase 1 foundation. Controlled operational workflows will be provided in later phases.</p>
+    </field>
+  </record>
+  <record id="parcel_list" model="ir.ui.view">
+    <field name="name">gt.packing.parcel.list</field>
+    <field name="model">gt.packing.parcel</field>
+    <field name="arch" type="xml">
+      <list create="false" edit="false" delete="false">
+        <field name="name"/>
+        <field name="session_id"/>
+        <field name="company_id"/>
+        <field name="parcel_reference"/>
+        <field name="native_package_id"/>
+        <field name="actual_weight_recorded"/>
+        <field name="actual_weight_kg"/>
+      </list>
+    </field>
+  </record>
+  <record id="parcel_form" model="ir.ui.view">
+    <field name="name">gt.packing.parcel.form</field>
+    <field name="model">gt.packing.parcel</field>
+    <field name="arch" type="xml">
+      <form create="false" edit="false" delete="false">
+        <sheet>
+          <group>
+            <field name="name"/>
+            <field name="session_id"/>
+            <field name="company_id"/>
+            <field name="parcel_reference"/>
+            <field name="native_package_id"/>
+            <field name="actual_weight_recorded"/>
+            <field name="actual_weight_kg"/>
+            <field name="weight_status"/>
+          </group>
+        </sheet>
+      </form>
+    </field>
+  </record>
+  <record id="parcel_search" model="ir.ui.view">
+    <field name="name">gt.packing.parcel.search</field>
+    <field name="model">gt.packing.parcel</field>
+    <field name="arch" type="xml">
+      <search>
+        <field name="name"/>
+        <field name="company_id"/>
+        <filter name="company" string="Company" context="{'group_by':'company_id'}"/>
+      </search>
+    </field>
+  </record>
+  <record id="action_parcel" model="ir.actions.act_window">
+    <field name="name">Packing Parcels</field>
+    <field name="res_model">gt.packing.parcel</field>
+    <field name="view_mode">list,form</field>
+    <field name="help" type="html">
+      <p>Phase 1 foundation. Controlled operational workflows will be provided in later phases.</p>
+    </field>
+  </record>
+  <record id="line_list" model="ir.ui.view">
+    <field name="name">gt.packing.line.list</field>
+    <field name="model">gt.packing.line</field>
+    <field name="arch" type="xml">
+      <list create="false" edit="false" delete="false">
+        <field name="session_id"/>
+        <field name="company_id"/>
+        <field name="product_id"/>
+        <field name="product_uom_id"/>
+        <field name="expected_qty"/>
+        <field name="verified_qty"/>
+        <field name="lot_id"/>
+      </list>
+    </field>
+  </record>
+  <record id="line_form" model="ir.ui.view">
+    <field name="name">gt.packing.line.form</field>
+    <field name="model">gt.packing.line</field>
+    <field name="arch" type="xml">
+      <form create="false" edit="false" delete="false">
+        <sheet>
+          <group>
+            <field name="session_id"/>
+            <field name="company_id"/>
+            <field name="product_id"/>
+            <field name="product_uom_id"/>
+            <field name="expected_qty"/>
+            <field name="verified_qty"/>
+            <field name="lot_id"/>
+            <field name="verification_status"/>
+          </group>
+        </sheet>
+      </form>
+    </field>
+  </record>
+  <record id="line_search" model="ir.ui.view">
+    <field name="name">gt.packing.line.search</field>
+    <field name="model">gt.packing.line</field>
+    <field name="arch" type="xml">
+      <search>
+        <field name="session_id"/>
+        <field name="company_id"/>
+        <filter name="company" string="Company" context="{'group_by':'company_id'}"/>
+      </search>
+    </field>
+  </record>
+  <record id="action_line" model="ir.actions.act_window">
+    <field name="name">Packing Lines</field>
+    <field name="res_model">gt.packing.line</field>
+    <field name="view_mode">list,form</field>
+    <field name="help" type="html">
+      <p>Phase 1 foundation. Controlled operational workflows will be provided in later phases.</p>
+    </field>
+  </record>
+  <record id="allocation_list" model="ir.ui.view">
+    <field name="name">gt.packing.allocation.list</field>
+    <field name="model">gt.packing.allocation</field>
+    <field name="arch" type="xml">
+      <list create="false" edit="false" delete="false">
+        <field name="session_id"/>
+        <field name="company_id"/>
+        <field name="parcel_id"/>
+        <field name="packing_line_id"/>
+        <field name="quantity"/>
+      </list>
+    </field>
+  </record>
+  <record id="allocation_form" model="ir.ui.view">
+    <field name="name">gt.packing.allocation.form</field>
+    <field name="model">gt.packing.allocation</field>
+    <field name="arch" type="xml">
+      <form create="false" edit="false" delete="false">
+        <sheet>
+          <group>
+            <field name="session_id"/>
+            <field name="company_id"/>
+            <field name="parcel_id"/>
+            <field name="packing_line_id"/>
+            <field name="quantity"/>
+          </group>
+        </sheet>
+      </form>
+    </field>
+  </record>
+  <record id="allocation_search" model="ir.ui.view">
+    <field name="name">gt.packing.allocation.search</field>
+    <field name="model">gt.packing.allocation</field>
+    <field name="arch" type="xml">
+      <search>
+        <field name="session_id"/>
+        <field name="company_id"/>
+        <filter name="company" string="Company" context="{'group_by':'company_id'}"/>
+      </search>
+    </field>
+  </record>
+  <record id="action_allocation" model="ir.actions.act_window">
+    <field name="name">Parcel Allocations</field>
+    <field name="res_model">gt.packing.allocation</field>
+    <field name="view_mode">list,form</field>
+    <field name="help" type="html">
+      <p>Phase 1 foundation. Controlled operational workflows will be provided in later phases.</p>
+    </field>
+  </record>
+  <record id="scan_list" model="ir.ui.view">
+    <field name="name">gt.packing.scan.list</field>
+    <field name="model">gt.packing.scan</field>
+    <field name="arch" type="xml">
+      <list create="false" edit="false" delete="false">
+        <field name="session_id"/>
+        <field name="company_id"/>
+        <field name="barcode"/>
+        <field name="result"/>
+        <field name="quantity"/>
+        <field name="operator_id"/>
+        <field name="scanned_at"/>
+      </list>
+    </field>
+  </record>
+  <record id="scan_form" model="ir.ui.view">
+    <field name="name">gt.packing.scan.form</field>
+    <field name="model">gt.packing.scan</field>
+    <field name="arch" type="xml">
+      <form create="false" edit="false" delete="false">
+        <sheet>
+          <group>
+            <field name="session_id"/>
+            <field name="company_id"/>
+            <field name="barcode"/>
+            <field name="result"/>
+            <field name="quantity"/>
+            <field name="operator_id"/>
+            <field name="scanned_at"/>
+            <field name="request_uuid"/>
+          </group>
+        </sheet>
+      </form>
+    </field>
+  </record>
+  <record id="scan_search" model="ir.ui.view">
+    <field name="name">gt.packing.scan.search</field>
+    <field name="model">gt.packing.scan</field>
+    <field name="arch" type="xml">
+      <search>
+        <field name="session_id"/>
+        <field name="company_id"/>
+        <filter name="company" string="Company" context="{'group_by':'company_id'}"/>
+      </search>
+    </field>
+  </record>
+  <record id="action_scan" model="ir.actions.act_window">
+    <field name="name">Scan History</field>
+    <field name="res_model">gt.packing.scan</field>
+    <field name="view_mode">list,form</field>
+    <field name="help" type="html">
+      <p>Phase 1 foundation. Controlled operational workflows will be provided in later phases.</p>
+    </field>
+  </record>
+  <record id="evidence_list" model="ir.ui.view">
+    <field name="name">gt.packing.evidence.list</field>
+    <field name="model">gt.packing.evidence</field>
+    <field name="arch" type="xml">
+      <list create="false" edit="false" delete="false">
+        <field name="session_id"/>
+        <field name="company_id"/>
+        <field name="parcel_id"/>
+        <field name="evidence_type"/>
+        <field name="filename"/>
+        <field name="mimetype"/>
+        <field name="byte_size"/>
+      </list>
+    </field>
+  </record>
+  <record id="evidence_form" model="ir.ui.view">
+    <field name="name">gt.packing.evidence.form</field>
+    <field name="model">gt.packing.evidence</field>
+    <field name="arch" type="xml">
+      <form create="false" edit="false" delete="false">
+        <sheet>
+          <group>
+            <field name="session_id"/>
+            <field name="company_id"/>
+            <field name="parcel_id"/>
+            <field name="evidence_type"/>
+            <field name="filename"/>
+            <field name="mimetype"/>
+            <field name="byte_size"/>
+            <field name="content_checksum"/>
+            <field name="uploaded_by"/>
+            <field name="uploaded_at"/>
+          </group>
+        </sheet>
+      </form>
+    </field>
+  </record>
+  <record id="evidence_search" model="ir.ui.view">
+    <field name="name">gt.packing.evidence.search</field>
+    <field name="model">gt.packing.evidence</field>
+    <field name="arch" type="xml">
+      <search>
+        <field name="session_id"/>
+        <field name="company_id"/>
+        <filter name="company" string="Company" context="{'group_by':'company_id'}"/>
+      </search>
+    </field>
+  </record>
+  <record id="action_evidence" model="ir.actions.act_window">
+    <field name="name">Packing Evidence</field>
+    <field name="res_model">gt.packing.evidence</field>
+    <field name="view_mode">list,form</field>
+    <field name="help" type="html">
+      <p>Phase 1 foundation. Controlled operational workflows will be provided in later phases.</p>
+    </field>
+  </record>
+  <record id="exception_list" model="ir.ui.view">
+    <field name="name">gt.packing.exception.list</field>
+    <field name="model">gt.packing.exception</field>
+    <field name="arch" type="xml">
+      <list create="false" edit="false" delete="false">
+        <field name="session_id"/>
+        <field name="company_id"/>
+        <field name="exception_type"/>
+        <field name="severity"/>
+        <field name="state"/>
+        <field name="description"/>
+        <field name="detected_at"/>
+      </list>
+    </field>
+  </record>
+  <record id="exception_form" model="ir.ui.view">
+    <field name="name">gt.packing.exception.form</field>
+    <field name="model">gt.packing.exception</field>
+    <field name="arch" type="xml">
+      <form create="false" edit="false" delete="false">
+        <sheet>
+          <group>
+            <field name="session_id"/>
+            <field name="company_id"/>
+            <field name="exception_type"/>
+            <field name="severity"/>
+            <field name="state"/>
+            <field name="description"/>
+            <field name="detected_at"/>
+            <field name="detected_by"/>
+          </group>
+        </sheet>
+      </form>
+    </field>
+  </record>
+  <record id="exception_search" model="ir.ui.view">
+    <field name="name">gt.packing.exception.search</field>
+    <field name="model">gt.packing.exception</field>
+    <field name="arch" type="xml">
+      <search>
+        <field name="session_id"/>
+        <field name="company_id"/>
+        <filter name="company" string="Company" context="{'group_by':'company_id'}"/>
+      </search>
+    </field>
+  </record>
+  <record id="action_exception" model="ir.actions.act_window">
+    <field name="name">Exceptions</field>
+    <field name="res_model">gt.packing.exception</field>
+    <field name="view_mode">list,form</field>
+    <field name="help" type="html">
+      <p>Phase 1 foundation. Controlled operational workflows will be provided in later phases.</p>
+    </field>
+  </record>
+  <menuitem id="menu_root" name="Packing Proof" groups="gt_packing_proof_station.group_operator"/>
+  <menuitem id="menu_config" name="Configuration" parent="menu_root" groups="gt_packing_proof_station.group_manager"/>
+  <menuitem id="menu_station" name="Station Records" parent="menu_config" action="action_station" groups="gt_packing_proof_station.group_manager"/>
+  <menuitem id="menu_policy" name="Policy Records" parent="menu_config" action="action_policy" groups="gt_packing_proof_station.group_manager"/>
+  <menuitem id="menu_session" name="Session Records" parent="menu_root" action="action_session" groups="gt_packing_proof_station.group_operator"/>
+  <menuitem id="menu_parcel" name="Parcel Records" parent="menu_root" action="action_parcel" groups="gt_packing_proof_station.group_operator"/>
+  <menuitem id="menu_line" name="Line Records" parent="menu_root" action="action_line" groups="gt_packing_proof_station.group_operator"/>
+  <menuitem id="menu_allocation" name="Allocation Records" parent="menu_root" action="action_allocation" groups="gt_packing_proof_station.group_operator"/>
+  <menuitem id="menu_scan" name="Scan Records" parent="menu_root" action="action_scan" groups="gt_packing_proof_station.group_operator"/>
+  <menuitem id="menu_evidence" name="Evidence Records" parent="menu_root" action="action_evidence" groups="gt_packing_proof_station.group_operator"/>
+  <menuitem id="menu_exception" name="Exception Records" parent="menu_root" action="action_exception" groups="gt_packing_proof_station.group_operator"/>
+  <record id="picking_form" model="ir.ui.view">
+    <field name="name">stock.picking.packing.foundation</field>
+    <field name="model">stock.picking</field>
+    <field name="inherit_id" ref="stock.view_picking_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//div[@name='button_box']" position="inside">
+        <button name="action_packing_sessions" type="object" class="oe_stat_button" icon="fa-archive" groups="gt_packing_proof_station.group_operator">
+          <field name="packing_session_count" widget="statinfo" string="Packing Sessions"/>
+        </button>
+      </xpath>
+    </field>
+  </record>
+</odoo>
