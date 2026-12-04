@@ -8,14 +8,12 @@
   <record id="report_final" model="ir.actions.report">
     <field name="name">Final Shipment Evidence</field><field name="model">gt.packing.shipment.snapshot</field>
     <field name="report_type">qweb-pdf</field><field name="report_name">gt_packing_proof_station.shipment_evidence</field>
-    <field name="report_file">gt_packing_proof_station.shipment_evidence</field>
     <field name="paperformat_id" ref="paperformat_evidence"/>
     <field name="group_ids" eval="[(4, ref('group_operator'))]"/>
   </record>
   <record id="report_review" model="ir.actions.report">
     <field name="name">Draft Packing Review</field><field name="model">gt.packing.session</field>
     <field name="report_type">qweb-pdf</field><field name="report_name">gt_packing_proof_station.packing_review</field>
-    <field name="report_file">gt_packing_proof_station.packing_review</field>
     <field name="paperformat_id" ref="paperformat_evidence"/>
     <field name="group_ids" eval="[(4, ref('group_operator'))]"/>
   </record>

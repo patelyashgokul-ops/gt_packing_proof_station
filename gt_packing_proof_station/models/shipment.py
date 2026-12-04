@@ -32,7 +32,7 @@ def completion_scope(pickings):
         _completion.reset(token)
 
 
-def lock_stock_mutation(pickings):
+def lock_stock_mutation(pickings, protect_done=True):
     if _locking.get():
         return
     required = pickings._packing_required().filtered(lambda p: not trusted(p))
@@ -40,6 +40,8 @@ def lock_stock_mutation(pickings):
         token = _locking.set(True)
         try:
             required._packing_lock()
+            if protect_done and required.filtered(lambda p: p.state == 'done'):
+                raise ValidationError(_('Completed packing shipment quantities and identities cannot be edited. Use a separate return or replacement transfer.'))
         finally:
             _locking.reset(token)
 
@@ -503,7 +505,8 @@ class Move(models.Model):
         pickings = self.picking_id
         if vals.get('picking_id'):
             pickings |= self.env['stock.picking'].browse(vals['picking_id'])
-        lock_stock_mutation(pickings)
+        lock_stock_mutation(pickings, protect_done=bool({'state', 'picking_id', 'product_id', 'uom_id',
+            'quantity', 'product_uom_qty', 'move_line_ids', 'location_id', 'location_dest_id', 'picked'} & vals.keys()))
         if vals.get('state') == 'done':
             required = self.picking_id._packing_required()
             if any(not trusted(p) for p in required):
@@ -545,7 +548,8 @@ class MoveLine(models.Model):
             pickings |= self.env['stock.picking'].browse(vals['picking_id'])
         if vals.get('move_id'):
             pickings |= self.env['stock.move'].browse(vals['move_id']).picking_id
-        lock_stock_mutation(pickings)
+        lock_stock_mutation(pickings, protect_done=bool({'move_id', 'picking_id', 'product_id', 'uom_id', 'quantity',
+            'lot_id', 'lot_name', 'package_id', 'result_package_id', 'location_id', 'location_dest_id', 'picked'} & vals.keys()))
         return super().write(vals)
 
     def unlink(self):
