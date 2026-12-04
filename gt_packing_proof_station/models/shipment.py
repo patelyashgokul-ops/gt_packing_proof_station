@@ -265,6 +265,19 @@ class Session(models.Model):
             return existing
         if self.state != 'verified':
             raise ValidationError(_('Packing session is no longer verified.'))
+        actual_details = self.picking_id.move_line_ids.filtered(lambda d: d.quantity > 0 and d.move_id.state == 'done')
+        packed = {}
+        for product in payload['products']:
+            detail_id = product['stock_detail_id']
+            packed[detail_id] = packed.get(detail_id, 0) + product['shipped_qty']
+        if set(actual_details.ids) != set(packed):
+            raise ValidationError(_('Completed shipment details differ from verified packing. Stock completion was rolled back.'))
+        for detail in actual_details:
+            line = self.line_ids.filtered(lambda l: l.stock_detail_snapshot_id == detail.id)
+            if (len(line) != 1 or line.product_id != detail.product_id or line.lot_id != detail.lot_id
+                    or not detail.uom_id._has_common_reference(line.product_uom_id)
+                    or line.product_uom_id.compare(detail.uom_id._compute_quantity(detail.quantity, line.product_uom_id, round=False), packed[detail.id])):
+                raise ValidationError(_('Completed shipment quantity or tracked identity differs from verified packing. Stock completion was rolled back.'))
         completed_at = self.picking_id.date_done or max(self.picking_id.move_ids.filtered(lambda m: m.state == 'done').mapped('date'))
         payload = dict(payload, completed_at=fields.Datetime.to_string(completed_at),
             completion_actor=self.env.user.display_name, completion_actor_id=self.env.uid)
@@ -448,6 +461,13 @@ class Picking(models.Model):
                 snapshot.session_id._audit('tracking_amended', details={'previous': before[picking.id][0], 'new': picking.carrier_tracking_ref or ''})
         return result
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        records = super().create(vals_list)
+        if any(p.state == 'done' and not trusted(p) for p in records._packing_required()):
+            raise AccessError(_('Importing a completed state cannot bypass packing verification.'))
+        return records
+
     def action_cancel(self):
         self.check_access('write')
         sessions = self.env['gt.packing.session'].sudo().search([
@@ -495,6 +515,8 @@ class Move(models.Model):
         pickings = self.env['stock.picking'].browse(list({v.get('picking_id') or self.env.context.get('default_picking_id')
             for v in vals_list} - {False, None}))
         lock_stock_mutation(pickings)
+        if any(v.get('state') == 'done' for v in vals_list) and any(not trusted(p) for p in pickings._packing_required()):
+            raise AccessError(_('Importing completed stock moves cannot bypass packing verification.'))
         return super().create(vals_list)
 
     def unlink(self):
