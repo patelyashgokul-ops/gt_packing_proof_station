@@ -123,6 +123,13 @@ and facts, applied policy, warehouse/customer identifiers, personnel and times.
 Images remain in their original protected attachments; snapshot/audit records do
 not duplicate full-resolution binaries. A SHA-256 covers canonical sorted-key JSON.
 
+Captured product weight facts include a `missing` marker. When any product in a
+parcel has that marker, stored numeric weight subtotals are not a complete known
+expected weight. Historical screens/PDFs display expected weight as Unavailable
+and difference/variance as Not calculable, while retaining any actual measured
+weight. A permitted missing-weight approval stays an exception. Later product
+master weights cannot fill that historical gap or silently turn it into a pass.
+
 Never rewrite version 1 completed content during upgrades. A future schema must
 use a new version and an explicit compatible renderer. New optional display
 fields may be derived from the captured content without recapturing master data.
