@@ -1,0 +1,28 @@
+id,name,model_id,group_id:id,operation,domain
+company_station,Company isolation station,gt.packing.station,,crud,"[('company_id','in',company_ids)]"
+access_station,Read station,gt.packing.station,group_operator,r,
+manage_station,Configure station,gt.packing.station,group_manager,cru,
+company_policy,Company isolation policy,gt.packing.policy,,crud,"[('company_id','in',company_ids)]"
+access_policy,Read policy,gt.packing.policy,group_operator,r,
+manage_policy,Configure policy,gt.packing.policy,group_manager,cru,
+company_session,Company isolation session,gt.packing.session,,crud,"[('company_id','in',company_ids)]"
+review_session,Review session,gt.packing.session,group_supervisor,r,"[] if user.has_group('stock.group_stock_user') else [('id','=',0)]"
+access_session,Read session,gt.packing.session,group_operator,cr,"[('operator_id','=',user.id)] if user.has_group('stock.group_stock_user') else [('id','=',0)]"
+company_parcel,Company isolation parcel,gt.packing.parcel,,crud,"[('company_id','in',company_ids)]"
+review_parcel,Review parcel,gt.packing.parcel,group_supervisor,r,"[] if user.has_group('stock.group_stock_user') else [('id','=',0)]"
+access_parcel,Read parcel,gt.packing.parcel,group_operator,r,"[('session_id.operator_id','=',user.id)] if user.has_group('stock.group_stock_user') else [('id','=',0)]"
+company_line,Company isolation line,gt.packing.line,,crud,"[('company_id','in',company_ids)]"
+review_line,Review line,gt.packing.line,group_supervisor,r,"[] if user.has_group('stock.group_stock_user') else [('id','=',0)]"
+access_line,Read line,gt.packing.line,group_operator,r,"[('session_id.operator_id','=',user.id)] if user.has_group('stock.group_stock_user') else [('id','=',0)]"
+company_allocation,Company isolation allocation,gt.packing.allocation,,crud,"[('company_id','in',company_ids)]"
+review_allocation,Review allocation,gt.packing.allocation,group_supervisor,r,"[] if user.has_group('stock.group_stock_user') else [('id','=',0)]"
+access_allocation,Read allocation,gt.packing.allocation,group_operator,r,"[('session_id.operator_id','=',user.id)] if user.has_group('stock.group_stock_user') else [('id','=',0)]"
+company_scan,Company isolation scan,gt.packing.scan,,crud,"[('company_id','in',company_ids)]"
+review_scan,Review scan,gt.packing.scan,group_supervisor,r,"[] if user.has_group('stock.group_stock_user') else [('id','=',0)]"
+access_scan,Read scan,gt.packing.scan,group_operator,r,"[('session_id.operator_id','=',user.id)] if user.has_group('stock.group_stock_user') else [('id','=',0)]"
+company_evidence,Company isolation evidence,gt.packing.evidence,,crud,"[('company_id','in',company_ids)]"
+review_evidence,Review evidence,gt.packing.evidence,group_supervisor,r,"[] if user.has_group('stock.group_stock_user') else [('id','=',0)]"
+access_evidence,Read evidence,gt.packing.evidence,group_operator,r,"[('session_id.operator_id','=',user.id)] if user.has_group('stock.group_stock_user') else [('id','=',0)]"
+company_exception,Company isolation exception,gt.packing.exception,,crud,"[('company_id','in',company_ids)]"
+review_exception,Review exception,gt.packing.exception,group_supervisor,r,"[] if user.has_group('stock.group_stock_user') else [('id','=',0)]"
+access_exception,Read exception,gt.packing.exception,group_operator,r,"[('session_id.operator_id','=',user.id)] if user.has_group('stock.group_stock_user') else [('id','=',0)]"
