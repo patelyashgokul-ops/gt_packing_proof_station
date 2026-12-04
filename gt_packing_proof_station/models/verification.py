@@ -594,6 +594,7 @@ class Session(models.Model):
         return self.exception_ids.filtered(lambda e: e.id in current)
 
     def _decision(self, exception, state, reason, extra=None):
+        was_approved = exception.state == 'approved'
         entry = {'state': state, 'reason': reason, 'actor': self.env.uid,
                  'at': fields.Datetime.to_string(fields.Datetime.now())}
         update(exception, dict({'state': state, 'resolution_reason': reason, 'reviewed_by': self.env.uid,
@@ -601,7 +602,7 @@ class Session(models.Model):
         if exception.activity_id and state in ('resolved', 'superseded', 'approved', 'rejected'):
             # Owned activity, created only by this service on the authorized delivery.
             exception.activity_id.sudo().action_feedback(feedback=_('Packing exception %s: %s', state, reason))
-        if state in ('rejected', 'superseded'):
+        if state == 'rejected' or (was_approved and state in ('resolved', 'superseded')):
             self.picking_id.message_post(body=_('Packing exception %s: %s', state, reason), subtype_xmlid='mail.mt_note')
 
     def _review_activity(self, exception):
@@ -669,6 +670,8 @@ class Session(models.Model):
             if action == 'request':
                 self._review_activity(exception)
         self._audit('exception_' + action, reason)
+        if action == 'return':
+            self.picking_id.message_post(body=_('Packing correction required: %s', reason), subtype_xmlid='mail.mt_note')
         return self.station_state()
 
     def _valid_approval(self, exception):
