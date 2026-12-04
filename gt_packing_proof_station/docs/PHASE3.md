@@ -15,7 +15,10 @@ The installed UoM tree uses `relative_uom_id`, `relative_factor` and `factor`.
 
 The verified installed source defines `product.product.weight`, and
 `product.template._get_weight_uom_id_from_ir_config_parameter()` reads `product.weight_in_lbs`:
-`1` selects native pounds; otherwise kilograms. The actual returned UoM converts to kilograms.
+`1` selects native pounds; otherwise kilograms. The returned native reference determines the unit.
+Installed Odoo's ounce tree rounds one pound to 0.453592 kg. Packing source weights and manual
+observations both use the exact SI conversion 0.45359237 kg/lb to avoid a false mismatch at zero
+tolerance; native UoM records are never changed. The applied source conversion factor is snapshotted.
 Snapshot JSON includes variant/reference/name, source value/unit, normalized unit kg,
 quantity/product UoMs, conversion factor, timestamp and missing indicator. This Odoo float does
 not distinguish an unconfigured zero from an explicit zero; **zero is treated as missing**.

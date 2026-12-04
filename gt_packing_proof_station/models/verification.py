@@ -227,14 +227,26 @@ class Session(models.Model):
 
     def _product_weight(self, product, uom):
         finite([product.weight])
-        source_unit = self.env['product.template']._get_weight_uom_id_from_ir_config_parameter()
-        kg = self.env.ref('uom.product_uom_kgm')
+        source_unit, unit_weight, factor = self._source_weight_kg(product.weight)
         return {'product': product.id, 'reference': product.default_code or '', 'name': product.display_name,
                 'source': product.weight, 'source_unit': source_unit.id, 'source_unit_name': source_unit.name,
-                'unit_kg': source_unit._compute_quantity(product.weight, kg, round=False),
+                'source_factor_kg': factor, 'unit_kg': unit_weight,
                 'quantity_uom': uom.id, 'product_uom': product.uom_id.id,
                 'quantity_factor': uom._compute_quantity(1, product.uom_id, round=False),
                 'missing': product.weight == 0, 'at': fields.Datetime.to_string(fields.Datetime.now())}
+
+    def _source_weight_kg(self, value):
+        finite([value])
+        source = self.env['product.template']._get_weight_uom_id_from_ir_config_parameter()
+        # Installed Odoo's ounce tree rounds 1 lb to .453592 kg. Use the exact SI
+        # pound definition for both source weights and manually entered observations.
+        if source == self.env.ref('uom.product_uom_lb'):
+            factor = Decimal('0.45359237')
+        elif source == self.env.ref('uom.product_uom_kgm'):
+            factor = Decimal(1)
+        else:
+            raise ValidationError(_('Unsupported native product weight unit.'))
+        return source, float(Decimal(str(value)) * factor), float(factor)
 
     def _editable_proof(self):
         if self.state not in ('packing', 'review') or not self._current():
@@ -254,8 +266,7 @@ class Session(models.Model):
         value = (self.policy_snapshot or {}).get('default_packaging_weight_kg', 0)
         source = 'policy'
         if package_type:
-            unit = self.env['product.template']._get_weight_uom_id_from_ir_config_parameter()
-            value = unit._compute_quantity(package_type.base_weight, self.env.ref('uom.product_uom_kgm'), round=False)
+            source_unit, value, factor = self._source_weight_kg(package_type.base_weight)
             source = 'native package type: %s' % package_type.display_name
         finite([value])
         update(parcel, {'packaging_weight_kg': value, 'tare_source': source, 'tare_initialized': True})

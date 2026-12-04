@@ -53,6 +53,18 @@ class TestWeightCalculation(ProofCase):
         self.measure(1, 'lb')
         self.assertEqual(self.box.current_weight_id.actual_weight_kg, .45359237)
 
+    def test_source_pounds_match_manual_at_zero_tolerance(self):
+        self.env['ir.config_parameter'].sudo().set_param('product.weight_in_lbs', '1')
+        self.configure(weight_tolerance_percent=0)
+        manager = self.session.with_user(self.manager)
+        manager.refresh_product_weights('Normalize configured pound source weights exactly')
+        manager.set_tare(self.box.id, 0, 'Use tare-free pound conversion fixture')
+        self.measure(2, 'lb')
+        self.assertEqual(self.session.line_ids.weight_snapshot['unit_kg'], .45359237)
+        self.assertEqual(self.box.current_weight_id.expected_weight_kg, .90718474)
+        self.assertEqual(self.box.current_weight_id.actual_weight_kg, .90718474)
+        self.assertEqual(self.box.current_weight_id.outcome, 'passed')
+
     def test_T07_T08_missing_weight(self):
         self.products[0].weight = 0
         self.session.with_user(self.manager).refresh_product_weights('Correct missing source weight')
