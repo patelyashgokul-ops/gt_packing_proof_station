@@ -115,3 +115,32 @@ class TestExceptionApproval(ProofCase):
         self.approve(exception)
         self.approve(exception)
         self.assertEqual(len(exception.review_history), 1)
+
+    def test_missing_weight_approval_keeps_measurement_required(self):
+        self.configure(allow_missing_weight_exception_approval=True, prohibit_self_approval=False)
+        self.products[0].weight = 0
+        self.session.with_user(self.manager).refresh_product_weights('Review missing source weight explicitly')
+        original = self.exception('missing_product_weight')
+        self.approve(original)
+        self.assertFalse(self.session.evaluate_readiness()['ready'])
+        self.measure()
+        self.assertEqual(original.state, 'superseded')
+        current = self.exception('missing_product_weight')
+        self.approve(current)
+        self.assertEqual(self.box.current_weight_id.outcome, 'missing')
+        self.assertTrue(self.session.evaluate_readiness()['ready'])
+        self.assertEqual(current.approval_snapshot['facts']['missing_products'], self.products[0].ids)
+
+    def test_missing_photo_approval_keeps_category_missing(self):
+        self.configure(require_open_box_photo=True, require_shipping_label_photo=True,
+                       allow_missing_photo_exception_approval=True)
+        self.measure()
+        self.photo('open_box')
+        missing = self.exception('missing_photo')
+        self.assertEqual(missing.category, 'shipping_label')
+        self.approve(missing)
+        self.assertTrue(self.session.evaluate_readiness()['ready'])
+        self.assertFalse(self.box.evidence_ids.filtered(lambda e: e.evidence_type == 'shipping_label'))
+        self.session.complete_verification()
+        self.assertEqual(self.session.state, 'verified')
+        self.assertNotEqual(self.picking.state, 'done')
