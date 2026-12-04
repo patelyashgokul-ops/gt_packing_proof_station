@@ -98,3 +98,4 @@ class TestDeliveryGuard(CompletionCase):
             'delivery_enforcement': False})
         with self.assertRaisesRegex(ValidationError, 'acceptance'):
             policy.write({'delivery_enforcement': True})
+        self.assertFalse(policy.delivery_enforcement)
