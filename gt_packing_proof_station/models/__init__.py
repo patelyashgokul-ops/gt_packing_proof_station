@@ -4,3 +4,4 @@ from . import verification
 from . import shipment
 from . import evidence_report
 from . import dashboard
+from . import operator_report

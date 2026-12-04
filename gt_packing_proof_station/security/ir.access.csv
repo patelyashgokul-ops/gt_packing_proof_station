@@ -53,3 +53,6 @@ company_shipment_amendment,Amendment company,gt.packing.shipment.amendment,,crud
 parent_shipment_amendment,Amendment parent,gt.packing.shipment.amendment,,crud,"[('session_id','access','read')]"
 read_shipment_amendment,Read amendments,gt.packing.shipment.amendment,group_operator,r,"[('session_id','access','read')]"
 wizard_shipment_amendment,Amendment wizard,gt.packing.amendment.wizard,group_manager,crud,
+read_operator_activity,Manager operator activity,gt.packing.operator.activity,group_manager,r,
+company_operator_activity,Operator activity company,gt.packing.operator.activity,,crud,"[('company_id','in',company_ids)]"
+parent_operator_activity,Operator activity parent,gt.packing.operator.activity,,crud,"[('session_id','access','read')]"
