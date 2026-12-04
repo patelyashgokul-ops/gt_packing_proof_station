@@ -242,7 +242,8 @@ class Session(models.Model):
         return parcel
 
     def _exception(self, code, message, parcel=False, persistent=False):
-        existing = self.exception_ids.filtered(lambda e: e.exception_type == code and e.state == 'open' and e.parcel_id == parcel)
+        existing = self.exception_ids.filtered(lambda e: e.exception_type == code and e.state == 'open'
+                                               and (persistent or e.parcel_id == parcel))
         if not existing:
             insert(self.env, 'gt.packing.exception', {'session_id': self.id, 'parcel_id': parcel.id if parcel else False,
                 'exception_type': code, 'severity': 'blocking' if persistent else 'warning',
