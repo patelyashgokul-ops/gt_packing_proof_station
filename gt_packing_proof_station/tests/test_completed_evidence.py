@@ -5,6 +5,20 @@ from .completion_common import CompletionCase
 
 @tagged('post_install', '-at_install', 'phase4')
 class TestCompletedEvidence(CompletionCase):
+    def test_T67_return_preserves_original_snapshot(self):
+        self.verify()
+        snapshot = self.complete()
+        original = snapshot.content_fingerprint
+        returned = self.picking._create_return()
+        self.assertEqual(returned.return_id, self.picking)
+        self.assertEqual(returned.picking_type_id.code, 'incoming')
+        returned.action_confirm()
+        returned.move_ids.quantity = 1
+        returned.with_context(skip_backorder=True).button_validate()
+        self.assertEqual(returned.state, 'done')
+        self.assertEqual(snapshot.content_fingerprint, original)
+        self.assertEqual(self.session.state, 'completed')
+
     def test_T40_completed_cannot_reopen(self):
         self.verify()
         self.complete()
