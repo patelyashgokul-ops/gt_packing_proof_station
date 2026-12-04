@@ -13,6 +13,8 @@ class TestShipmentUi(CompletionCase, HttpCase):
         return '/odoo/action-%s/%s' % (action.id, self.picking.id)
 
     def test_T79_delivery_blocker_browser(self):
+        packing_session = self.session
+        self.session = None
         self.browser_js(self.delivery_url(), self._wait + """
             (async()=>{
                 const validate=()=>[...document.querySelectorAll('button[name="button_validate"]')].find(b=>b.offsetParent!==null);
@@ -22,10 +24,12 @@ class TestShipmentUi(CompletionCase, HttpCase):
             })();
         """, login=self.operator.login, timeout=120)
         self.assertNotEqual(self.picking.state, 'done')
-        self.assertFalse(self.session.shipment_snapshot_ids)
+        self.assertFalse(packing_session.shipment_snapshot_ids)
 
     def test_T80_delivery_completion_browser(self):
         self.verify()
+        packing_session = self.session
+        self.session = None
         self.browser_js(self.delivery_url(), self._wait + """
             (async()=>{
                 const validate=()=>[...document.querySelectorAll('button[name="button_validate"]')].find(b=>b.offsetParent!==null);
@@ -35,13 +39,15 @@ class TestShipmentUi(CompletionCase, HttpCase):
             })();
         """, login=self.operator.login, timeout=120)
         self.assertEqual(self.picking.state, 'done')
-        self.assertEqual(self.session.state, 'completed')
-        self.assertEqual(len(self.session.shipment_snapshot_ids), 1)
+        self.assertEqual(packing_session.state, 'completed')
+        self.assertEqual(len(packing_session.shipment_snapshot_ids), 1)
 
     def test_T81_evidence_report_browser(self):
         self.verify()
         self.complete()
         snapshot = self.session.shipment_snapshot_ids
+        packing_session = self.session
+        self.session = None
         action = self.env.ref('gt_packing_proof_station.action_packed_shipments').id
         self.env['ir.config_parameter'].sudo().set_str('report.url', self.base_url())
         self.browser_js('/odoo/action-%s/%s' % (action, snapshot.id), self._wait + """
@@ -59,4 +65,4 @@ class TestShipmentUi(CompletionCase, HttpCase):
                 console.log('test successful');
             })();
         """, login=self.operator.login, timeout=150)
-        self.assertEqual(self.session.state, 'completed')
+        self.assertEqual(packing_session.state, 'completed')

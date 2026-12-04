@@ -5,6 +5,20 @@ from .completion_common import CompletionCase
 
 @tagged('post_install', '-at_install', 'phase4')
 class TestDeliveryGuard(CompletionCase):
+    def test_reasoned_policy_revision_requires_new_packing(self):
+        self.verify()
+        original = dict(self.session.policy_snapshot)
+        self.policy.revise_requirements({'require_shipping_label_photo': True}, 'Mandatory label evidence now required')
+        self.assertEqual(self.session.policy_snapshot, original)
+        with self.assertRaisesRegex(ValidationError, 'policy requirements changed'):
+            self.picking.with_context(skip_backorder=True).button_validate()
+        result = self.session.with_user(self.manager).create_packing_revision('Apply revised photo requirements to this delivery')
+        revised = self.service.browse(result['id'])
+        self.assertNotEqual(revised, self.session)
+        self.assertTrue(revised.policy_snapshot['require_shipping_label_photo'])
+        self.assertFalse(revised.parcel_ids)
+        self.assertFalse(revised.exception_ids)
+
     def test_reclassification_cannot_disable_guard(self):
         self.picking.picking_type_id = self.warehouse.int_type_id
         with self.assertRaisesRegex(ValidationError, 'scope changed|unsupported'):

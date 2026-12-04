@@ -95,7 +95,7 @@ class Policy(models.Model):
         pickings = self.env['stock.picking'].search([('company_id', '=', self.company_id.id),
             ('picking_type_id', '=', self.operation_type_id.id), ('state', 'not in', ['done', 'cancel'])], order='id')
         pickings._packing_lock()
-        super(Picking, pickings).write({'packing_enforcement_policy_id': self.id})
+        super(Picking, pickings.sudo()).write({'packing_enforcement_policy_id': self.id})
 
     def revise_requirements(self, changes, reason):
         self.ensure_one()
@@ -183,6 +183,26 @@ class Session(models.Model):
     _inherit = 'gt.packing.session'
     shipment_snapshot_ids = fields.One2many('gt.packing.shipment.snapshot', 'session_id')
     audit_event_ids = fields.One2many('gt.packing.audit.event', 'session_id')
+
+    def link_native_package(self, parcel_id, package_id, reason):
+        self.ensure_one()
+        self._lock()
+        self._editable_proof()
+        if not self.env.user.has_group('gt_packing_proof_station.group_supervisor'):
+            raise AccessError(_('Packing supervisor required to link a native package.'))
+        if not self._current() or not isinstance(reason, str) or len(reason.strip()) < 10:
+            raise ValidationError(_('Current shipment and meaningful package mapping reason required.'))
+        parcel = self._parcel(parcel_id)
+        package = self.env['stock.package'].browse(package_id).exists()
+        package.check_access('read')
+        if package and (package.company_id != self.company_id or package not in self.picking_id.move_line_ids.result_package_id
+                or any(p.native_package_id == package for p in self.parcel_ids - parcel)):
+            raise ValidationError(_('Native package must be unique to this parcel and belong to this delivery and company.'))
+        update(parcel, {'native_package_id': package.id})
+        self._invalidate_parcels(parcel, reason)
+        self._sync_requirements()
+        self._audit('parcel_package_mapping', reason, {'parcel_id': parcel.id, 'package_id': package.id})
+        return self.station_state()
 
     def create_packing_revision(self, reason):
         self.ensure_one()
@@ -659,7 +679,7 @@ class Picking(models.Model):
         for policy in policies:
             scoped = records.filtered(lambda p: p.company_id == policy.company_id and p.picking_type_id == policy.operation_type_id)
             if scoped:
-                super(Picking, scoped).write({'packing_enforcement_policy_id': policy.id})
+                super(Picking, scoped.sudo()).write({'packing_enforcement_policy_id': policy.id})
         if any(p.state == 'done' and not trusted(p) for p in records._packing_required()):
             raise AccessError(_('Importing a completed state cannot bypass packing verification.'))
         return records

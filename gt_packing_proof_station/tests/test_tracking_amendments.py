@@ -5,6 +5,16 @@ from .completion_common import CompletionCase
 
 @tagged('post_install', '-at_install', 'phase4')
 class TestTrackingAmendments(CompletionCase):
+    def test_reasoned_append_only_amendment(self):
+        self.verify()
+        snapshot = self.complete()
+        original = snapshot.content_fingerprint
+        snapshot.with_user(self.manager).append_amendment('Customer reference clarification recorded after dispatch')
+        self.assertEqual(snapshot.content_fingerprint, original)
+        self.assertEqual(snapshot.amendment_ids.actor_id, self.manager)
+        with self.assertRaises(AccessError):
+            snapshot.amendment_ids.write({'reason': 'Replace original reason'})
+
     def test_T49_T50_T51_T52_tracking_history(self):
         self.verify()
         snapshot = self.complete()

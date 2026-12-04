@@ -58,12 +58,14 @@ class TestShipmentHttp(CompletionCase, HttpCase):
     def test_T62_direct_http_report_rejected(self):
         self.verify()
         snapshot = self.complete()
+        self.session = None  # HttpCase reserves this attribute for the HTTP login session.
         self.authenticate(self.stranger.login, self.stranger.login)
         response = self.url_open('/report/pdf/gt_packing_proof_station.shipment_evidence/%s' % snapshot.id)
         self.assertFalse(response.content.startswith(b'%PDF-'))
         self.assertNotEqual(response.status_code, 200)
 
     def test_T73_rpc_stock_guard(self):
+        self.session = None
         self.authenticate(self.operator.login, self.operator.login)
         response = self.opener.post(self.base_url() + '/web/dataset/call_kw', json={
             'jsonrpc': '2.0', 'method': 'call', 'id': 1, 'params': {'model': 'stock.picking',
