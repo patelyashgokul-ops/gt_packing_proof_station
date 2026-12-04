@@ -1,4 +1,5 @@
 from odoo.tests import HttpCase, tagged
+from unittest.mock import patch
 from .completion_common import CompletionCase
 from .test_station_ui import TestStationUi
 
@@ -6,6 +7,16 @@ from .test_station_ui import TestStationUi
 @tagged('post_install', '-at_install', 'phase4_browser')
 class TestShipmentUi(CompletionCase, HttpCase):
     _wait = TestStationUi._wait.replace('750', '5000')
+
+    def browser_js(self, *args, **kwargs):
+        # Native Odoo deliberately returns HTML during tests unless this context
+        # is explicit. Exercise the real engine through the ordinary HTTP route.
+        report_type = type(self.env['ir.actions.report'])
+        native_render = report_type._pre_render_qweb_pdf
+        def actual_pdf(report, *render_args, **render_kwargs):
+            return native_render(report.with_context(force_report_rendering=True), *render_args, **render_kwargs)
+        with patch.object(report_type, '_pre_render_qweb_pdf', actual_pdf):
+            return super().browser_js(*args, **kwargs)
 
     def delivery_url(self):
         action = self.env['ir.actions.act_window'].create({'name': 'Shipment acceptance',
