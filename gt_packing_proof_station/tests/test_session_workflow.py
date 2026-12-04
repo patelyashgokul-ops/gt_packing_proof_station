@@ -79,3 +79,27 @@ class TestSessionWorkflow(WorkflowCase):
         self.station.active = False
         with self.assertRaises(AccessError):
             self.service.start_packing(self.picking.id, self.station.id)
+
+    def test_picked_subset_defines_partial_shipment(self):
+        picking = self.picking.copy({'move_ids': []})
+        move = self.env['stock.move'].create({'product_id': self.products[0].id, 'product_uom_qty': 2,
+            'uom_id': self.products[0].uom_id.id, 'picking_id': picking.id,
+            'location_id': picking.location_id.id, 'location_dest_id': picking.location_dest_id.id})
+        picking.action_confirm()
+        move.quantity = 2
+        move.move_line_ids.quantity = 1
+        self.env['stock.move.line'].create({'move_id': move.id, 'picking_id': picking.id,
+            'product_id': self.products[0].id, 'uom_id': move.uom_id.id, 'quantity': 1,
+            'location_id': picking.location_id.id, 'location_dest_id': picking.location_dest_id.id})
+        move.move_line_ids[0].picked = True
+        data = self.service.start_packing(picking.id, self.station.id)
+        record = self.service.browse(data['id'])
+        self.assertTrue(move.picked)
+        self.assertEqual(record.line_ids.expected_qty, 1)
+        self.assertEqual(record.line_ids.stock_move_line_id, move.move_line_ids[0])
+
+    def test_stock_detail_replacement_preserves_snapshot(self):
+        original_detail = self.move.move_line_ids.id
+        self.move.quantity = 1
+        self.assertEqual(self.session.line_ids.stock_detail_snapshot_id, original_detail)
+        self.assertEqual(self.scan()['code'], 'delivery_changed')
