@@ -1,0 +1,22 @@
+.o_pps_dashboard {
+    height: 100%; overflow: auto; padding: clamp(12px, 2vw, 28px);
+    background: var(--o-webclient-background-color, #f4f7fc); color: var(--o-main-text-color, #172b4d);
+    h1 { font-size: 1.8rem; font-weight: 700; }
+    h2 { font-size: 1.15rem; font-weight: 650; }
+    h3 { font-size: 1rem; }
+    p { font-size: .9rem; margin-top: .6rem; }
+    .pps_panel { background: var(--o-view-background-color, white); border: 1px solid #b9c5d5; border-radius: 10px; padding: 1rem; min-width: 0; }
+    .pps_filters { display: flex; flex-wrap: wrap; gap: .8rem; label { flex: 1 1 145px; min-width: 0; } }
+    .pps_kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .pps_kpi { text-align: start; color: inherit; overflow-wrap: anywhere; strong { display: block; font-size: 1.9rem; color: #2563eb; } small { font-size: .8rem; } details { margin-top: .4rem; font-size: .8rem; } }
+    .pps_columns, .pps_trends { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .pps_workflow, .pps_counts { display: flex; flex-wrap: wrap; gap: .5rem; strong { display: block; font-size: 1.3rem; } }
+    .pps_workflow > button { flex: 1 1 130px; span, small { display: block; } }
+    .pps_table { overflow: auto; max-width: 100%; th { white-space: nowrap; } td { vertical-align: middle; } }
+    .pps_chart { display: flex; align-items: end; height: 160px; gap: 3px; padding: 8px 0 28px; overflow-x: auto; }
+    .pps_bucket { min-width: 14px; flex: 1; height: 100%; display: flex; align-items: end; position: relative; span { display: block; background: #2563eb; width: 100%; } small { position: absolute; bottom: -24px; font-size: 9px; writing-mode: vertical-rl; } }
+    button:focus-visible, select:focus-visible, input:focus-visible, .pps_bucket:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+    @media (max-width: 1000px) { .pps_kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 760px) { .pps_kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pps_columns, .pps_trends { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 380px) { .pps_kpis { grid-template-columns: minmax(0, 1fr); } }
+}

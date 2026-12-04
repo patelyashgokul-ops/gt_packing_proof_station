@@ -11,8 +11,11 @@
  'data': ['security/groups.xml',
           'security/ir.access.csv',
           'views/foundation.xml', 'views/workflow.xml', 'views/verification.xml',
-          'report/shipment_evidence.xml', 'views/shipment.xml'],
+          'report/shipment_evidence.xml', 'views/shipment.xml', 'views/dashboard.xml'],
  'assets': {'web.assets_backend': ['gt_packing_proof_station/static/src/station.js',
                                    'gt_packing_proof_station/static/src/station.xml',
-                                   'gt_packing_proof_station/static/src/station.scss']},
+                                   'gt_packing_proof_station/static/src/station.scss',
+                                   'gt_packing_proof_station/static/src/dashboard.js',
+                                   'gt_packing_proof_station/static/src/dashboard.xml',
+                                   'gt_packing_proof_station/static/src/dashboard.scss']},
  'live_test_url': 'mailto:patelyash.gokul@gmail.com?subject=Schedule%20Demo%20-%20Packing%20Proof%20Station&body=Module%3A%20gt_packing_proof_station'}

@@ -18,7 +18,7 @@ class SnapshotAnalytics(models.Model):
     operator_id = fields.Many2one(related='session_id.operator_id', store=True, index=True)
     elapsed_minutes = fields.Float(compute='_analytics', store=True, aggregator='avg')
     duration_valid = fields.Boolean(compute='_analytics', store=True)
-    clean_shipment = fields.Boolean(compute='_analytics', store=True)
+    clean_shipment = fields.Integer(compute='_analytics', store=True)
     required_categories = fields.Integer(compute='_analytics', store=True)
     collected_categories = fields.Integer(compute='_analytics', store=True)
     weight_required = fields.Integer(compute='_analytics', store=True)
