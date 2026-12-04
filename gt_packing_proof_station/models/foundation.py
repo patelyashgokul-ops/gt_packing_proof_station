@@ -252,7 +252,7 @@ class Line(models.Model):
                 raise ValidationError(_('Move line identity mismatch.'))
             if r.lot_id and r.lot_id.product_id != r.product_id:
                 raise ValidationError(_('Lot product mismatch.'))
-            if r.tracking_snapshot != r.product_id.tracking or (r.tracking_snapshot != 'none' and r.verified_qty and not r.lot_id):
+            if r.tracking_snapshot != (r.product_id.tracking or 'none') or (r.tracking_snapshot != 'none' and r.verified_qty and not r.lot_id):
                 raise ValidationError(_('Tracked verification requires exact lot or serial identity.'))
 
 
