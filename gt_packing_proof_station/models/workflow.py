@@ -9,7 +9,16 @@ from .foundation import Audit, fingerprint
 
 def insert(env, model, values):
     # Narrow elevation for immutable audit children, after service parent checks.
-    return super(Audit, env[model].sudo()).create(values)
+    records = super(Audit, env[model].sudo()).create(values)
+    event_types = {'gt.packing.scan': 'scan_recorded', 'gt.packing.weight': 'weight_recorded',
+        'gt.packing.evidence': 'photo_uploaded', 'gt.packing.exception': 'exception_detected'}
+    if model in event_types and 'gt.packing.audit.event' in env:
+        for record in records:
+            record.session_id._audit(event_types[model], details={
+                'record_model': model, 'record_id': record.id,
+                'parcel_id': record.parcel_id.id,
+                'result': record.result if model == 'gt.packing.scan' else 'success'})
+    return records
 
 
 def update(record, values):

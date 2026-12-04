@@ -1,0 +1,61 @@
+from odoo.tests import tagged
+from odoo.exceptions import AccessError, ValidationError
+from .completion_common import CompletionCase
+
+
+@tagged('post_install', '-at_install', 'phase4')
+class TestDeliveryGuard(CompletionCase):
+    def test_T01_unconfigured_delivery(self):
+        operation = self.operation.copy({'name': 'Unconfigured delivery'})
+        picking, move = self.new_delivery(operation)
+        picking.with_context(skip_backorder=True).button_validate()
+        self.assertEqual(picking.state, 'done')
+
+    def test_T02_incoming(self):
+        picking, move = self.new_delivery(self.warehouse.in_type_id)
+        picking.with_context(skip_backorder=True).button_validate()
+        self.assertEqual(picking.state, 'done')
+
+    def test_T03_internal(self):
+        picking, move = self.new_delivery(self.warehouse.int_type_id)
+        picking.with_context(skip_backorder=True).button_validate()
+        self.assertEqual(picking.state, 'done')
+
+    def test_T04_no_session(self):
+        picking, move = self.new_delivery()
+        with self.assertRaisesRegex(ValidationError, 'requires a verified packing session'):
+            picking.button_validate()
+
+    def test_T05_unverified_session(self):
+        with self.assertRaisesRegex(ValidationError, 'requires a verified packing session'):
+            self.picking.button_validate()
+        self.assertEqual(self.session.state, 'packing')
+
+    def test_T11_stale_session(self):
+        self.verify()
+        self.move.quantity = 1
+        with self.assertRaisesRegex(ValidationError, 'stale'):
+            self.picking.with_context(skip_backorder=True).button_validate()
+
+    def test_T12_verified_completion(self):
+        self.verify()
+        snapshot = self.complete()
+        self.assertEqual(len(snapshot), 1)
+        self.assertEqual(self.session.state, 'completed')
+
+    def test_T69_policy_cannot_weaken(self):
+        with self.assertRaises(ValidationError):
+            self.policy.write({'active': False})
+        with self.assertRaises(ValidationError):
+            self.policy.write({'require_weight_check': False})
+
+    def test_T71_operator_policy_edit(self):
+        with self.assertRaises(AccessError):
+            self.policy.with_user(self.operator).write({'delivery_enforcement': False})
+
+    def test_release_gate_closed(self):
+        self.release.stop()
+        policy = self.policy.copy({'operation_type_id': self.operation.copy({'name': 'Gate test'}).id,
+            'delivery_enforcement': False})
+        with self.assertRaisesRegex(ValidationError, 'acceptance'):
+            policy.write({'delivery_enforcement': True})
