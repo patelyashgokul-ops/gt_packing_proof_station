@@ -11,7 +11,7 @@ class TestEvidenceReport(CompletionCase, HttpCase):
         import fitz
         import uuid
         self.products[0].weight = 0
-        self.policy.revise_requirements({'require_weight_check': True,
+        self.policy.with_user(self.manager).revise_requirements({'require_weight_check': True,
             'allow_missing_weight_exception_approval': True}, 'Require a specific approval for unavailable product weights')
         self.session.with_user(self.manager).cancel_session('Preserve original configuration before unknown-weight revision')
         self.session = self.service.browse(self.service.start_packing(self.picking.id, self.station.id)['id'])
