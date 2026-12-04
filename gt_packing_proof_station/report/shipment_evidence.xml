@@ -24,7 +24,7 @@
     <t t-call="web.external_layout">
       <div class="page">
         <style>
-          .pps-report { font-size: 10px; color: #243247; }
+          .pps-report { font-size: 12px; color: #243247; }
           .pps-report h1 { font-size: 23px; color: #163754; margin: 12px 0; }
           .pps-report h2 { font-size: 15px; color: #163754; margin-top: 18px; border-bottom: 1px solid #ccd5df; padding-bottom: 5px; }
           .pps-report table { width: 100%; border-collapse: collapse; table-layout: fixed; }
@@ -58,10 +58,11 @@
           <t t-foreach="f['parcels']" t-as="parcel">
             <h2>Parcel: <span t-out="parcel['reference']"/></h2>
             <p><span t-if="parcel['native_package']">Linked native stock package: <span t-out="parcel['native_package']"/></span><span t-else="">Logical packing evidence parcel; no linked native stock package.</span></p>
-            <table><thead><tr><th>Products kg</th><th>Tare kg</th><th>Expected kg</th><th>Actual kg</th><th>Difference kg</th><th>Variance %</th></tr></thead><tbody><tr>
+          <table t-if="parcel.get('has_measurement', parcel['weight_result'] != 'not_required')"><thead><tr><th>Products kg</th><th>Tare kg</th><th>Expected kg</th><th>Actual kg</th><th>Difference kg</th><th>Variance %</th></tr></thead><tbody><tr>
               <td t-out="'%.3f' % parcel['product_kg']"/><td t-out="'%.3f' % parcel['tare_kg']"/><td t-out="'%.3f' % parcel['expected_kg']"/><td t-out="'%.3f' % parcel['actual_kg']"/><td t-out="'%+.3f' % parcel['difference_kg']"/><td t-out="'%.2f' % parcel['variance_percent']"/>
             </tr></tbody></table>
-            <p>Applied tolerance: <span t-out="parcel['tolerance']"/> <span t-out="'%' if parcel['tolerance_mode'] == 'percentage' else 'kg'"/>. Recorded weight result: <strong t-out="parcel['weight_result']"/>. Any approved mismatch remains an exception.</p>
+            <p t-if="parcel.get('has_measurement', parcel['weight_result'] != 'not_required')">Applied tolerance: <span t-out="parcel['tolerance']"/> <span t-out="'%' if parcel['tolerance_mode'] == 'percentage' else 'kg'"/>. Recorded weight result: <strong t-out="parcel['weight_result']"/>. Any approved mismatch remains an exception.</p>
+            <p t-else="">No weight measurement recorded. <span t-out="'Weight verification is not required by the captured policy.' if not f['policy'].get('require_weight_check') else 'Weight verification remains outstanding.'"/></p>
             <h2>Photo Evidence — <span t-out="parcel['reference']"/></h2>
             <t t-foreach="['open_box','sealed_parcel','shipping_label','damage','other']" t-as="category">
               <t t-set="photos" t-value="[e for e in f['evidence'] if e['parcel_id'] == parcel['id'] and e['category'] == category]"/>

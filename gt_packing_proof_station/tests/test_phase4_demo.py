@@ -3,7 +3,7 @@ from pathlib import Path
 import json
 import time
 from unittest.mock import patch
-from odoo.tests import tagged
+from odoo.tests import HttpCase, tagged
 from odoo.exceptions import AccessError, ValidationError
 from .test_business_demo import TestBusinessDemo
 from .test_phase3_demo import TestPhase3BusinessDemo
@@ -11,9 +11,11 @@ from .proof_common import ProofCase
 
 
 @tagged('post_install', '-at_install', 'phase4')
-class TestPhase4BusinessDemo(TestBusinessDemo):
+class TestPhase4BusinessDemo(TestBusinessDemo, HttpCase):
     test_T54_100_lines = None
-    image = staticmethod(ProofCase.image)
+    @staticmethod
+    def image(color='red', fmt='PNG', size=(320, 240)):
+        return ProofCase.image(color, fmt, size)
     photo = ProofCase.photo
 
     def _configure_demo_policy(self, bank):
@@ -89,3 +91,11 @@ class TestPhase4BusinessDemo(TestBusinessDemo):
             'revision': snapshot.session_revision, 'parcels': snapshot.content['parcels'],
             'exception_count': snapshot.approved_exception_count, 'sample_photos': len(snapshot.content['evidence']),
             'completion_seconds': completion_seconds, 'completion_queries': completion_queries}, indent=2))
+        self.env['ir.config_parameter'].sudo().set_str('report.url', self.base_url())
+        started = time.perf_counter()
+        pdf, kind = self.session.env['ir.actions.report'].with_context(force_report_rendering=True)._render_qweb_pdf(
+            'gt_packing_proof_station.report_final', snapshot.ids)
+        self.assertEqual(kind, 'pdf')
+        self.assertTrue(pdf.startswith(b'%PDF-'))
+        (root / 'p4-business-evidence.pdf').write_bytes(pdf)
+        (root / 'p4-multi-parcel-pdf-timing.txt').write_text('Actual two-parcel / six-photo PDF render: %.4f seconds\n' % (time.perf_counter() - started))

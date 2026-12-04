@@ -260,6 +260,7 @@ class Session(models.Model):
             parcel_data = {'id': parcel.id, 'reference': parcel.parcel_reference,
                 'native_package': parcel.native_package_id.name or '', 'native_package_id': parcel.native_package_id.id,
                 'kind': 'native_package' if parcel.native_package_id else 'logical_parcel',
+                'has_measurement': bool(weight),
                 'product_kg': weight.product_weight_kg, 'tare_kg': parcel.packaging_weight_kg,
                 'expected_kg': weight.expected_weight_kg, 'actual_kg': weight.actual_weight_kg,
                 'difference_kg': weight.difference_kg, 'variance_percent': weight.variance_percent,
