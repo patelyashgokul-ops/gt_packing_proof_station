@@ -114,6 +114,15 @@ class TestWeightCalculation(ProofCase):
         self.assertEqual(self.box.current_weight_id.superseded_id, original)
         self.assertEqual(original.actual_weight_kg, 2.2)
 
+    def test_precision_survives_recalculation(self):
+        self.configure(weight_tolerance_mode='absolute', weight_tolerance_kg=.05)
+        self.measure(2.1499999999)
+        self.assertEqual(self.box.current_weight_id.actual_weight_kg, 2.1499999999)
+        self.assertEqual(self.box.current_weight_id.outcome, 'mismatch')
+        self.session.recalculate_weight(self.box.id)
+        self.assertEqual(self.box.current_weight_id.actual_weight_kg, 2.1499999999)
+        self.assertEqual(self.box.current_weight_id.outcome, 'mismatch')
+
     def test_T26_snapshot_preserved(self):
         self.measure()
         self.products[0].weight = 9

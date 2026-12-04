@@ -47,8 +47,11 @@ server timestamp, predecessor and correction reason are retained in immutable we
 Decimal arithmetic compares canonical values without display rounding or extra tolerance allowances.
 Percentage mode compares `abs(actual − expected) × 100 <= expected × tolerance`; absolute mode
 compares `abs(actual − expected) <= tolerance_kg`. Boundaries are inclusive. Variance is computed only
-for positive expected weight. Zero expected never passes. Weight records expose 9 decimal places;
-business comparisons do not use display values. Missing snapshots produce Missing Product Weight,
+for positive expected weight. Zero expected never passes. Odoo 20 `digits=0` numeric audit fields
+retain every significant canonical float digit; `min_display_digits=9` controls minimum display
+precision without rounding cache or storage. Decimal comparisons use the canonical float's string
+representation, never display values. A measurement just outside tolerance stays outside after
+recalculation. Missing snapshots produce Missing Product Weight,
 never Passed, even if the known subtotal happens to match. Old records preserve all numeric outcomes,
 applied tolerance, input snapshot and SHA-256 fingerprint. Only a current fingerprint can satisfy readiness.
 
