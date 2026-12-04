@@ -22,7 +22,7 @@ class OperatorActivity(models.Model):
         ('accepted', 'Accepted scan'), ('rejected', 'Rejected scan'), ('correction', 'Scan correction'),
         ('measurement', 'Recorded weight measurement'), ('photo', 'Photograph uploaded')]], readonly=True)
     event_count = fields.Integer(readonly=True)
-    elapsed_minutes = fields.Float(readonly=True, aggregator='avg', string='Elapsed session minutes (includes delays)')
+    elapsed_minutes = fields.Float(readonly=True, aggregator=None, string='Elapsed session minutes (includes delays)')
 
     def init(self):
         # Static source identifiers only. ID reserves four bits for event source type.

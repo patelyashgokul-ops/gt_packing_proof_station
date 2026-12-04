@@ -10,13 +10,22 @@ from .verification import SOFT, CATEGORIES
 LIVE = ['draft', 'packing', 'review', 'verified']
 
 
+def elapsed_minutes(payload):
+    try:
+        start, end = payload.get('started_at'), payload.get('verified_at')
+        value = (fields.Datetime.to_datetime(end)-fields.Datetime.to_datetime(start)).total_seconds()/60 if start and end else -1
+        return value if value >= 0 else None
+    except (ValueError, TypeError):
+        return None
+
+
 class SnapshotAnalytics(models.Model):
     _inherit = 'gt.packing.shipment.snapshot'
 
     warehouse_id = fields.Many2one(related='session_id.station_id.warehouse_id', store=True, index=True)
     station_id = fields.Many2one(related='session_id.station_id', store=True, index=True)
     operator_id = fields.Many2one(related='session_id.operator_id', store=True, index=True)
-    elapsed_minutes = fields.Float(compute='_analytics', store=True, aggregator='avg')
+    elapsed_minutes = fields.Float(compute='_analytics', store=True, aggregator=None)
     duration_valid = fields.Boolean(compute='_analytics', store=True)
     clean_shipment = fields.Integer(compute='_analytics', store=True)
     required_categories = fields.Integer(compute='_analytics', store=True)
@@ -25,6 +34,7 @@ class SnapshotAnalytics(models.Model):
     weight_passed = fields.Integer(compute='_analytics', store=True)
     weight_missing = fields.Integer(compute='_analytics', store=True)
     weight_exception = fields.Integer(compute='_analytics', store=True)
+    verified_parcel_count = fields.Integer(compute='_analytics', store=True)
 
     @api.depends('content')
     def _analytics(self):
@@ -38,10 +48,10 @@ class SnapshotAnalytics(models.Model):
             required = {c for c in CATEGORIES if policy.get('require_%s_photo' % c)}
             collected = {(p['parcel_id'], p['category']) for p in payload.get('evidence', [])
                          if p['parcel_id'] in parcels and p['category'] in required}
-            start, end = payload.get('started_at'), payload.get('verified_at')
-            duration = (fields.Datetime.to_datetime(end) - fields.Datetime.to_datetime(start)).total_seconds() / 60 if start and end else -1
-            record.duration_valid = duration >= 0
-            record.elapsed_minutes = max(duration, 0)
+            duration = elapsed_minutes(payload)
+            record.duration_valid = duration is not None
+            record.elapsed_minutes = duration or 0
+            record.verified_parcel_count = len(parcels)
             # Include corrections/rejections in all revisions of this delivery.
             record.clean_shipment = int(record.picking_id.id not in bad_deliveries)
             record.required_categories = len(required) * len(parcels)
@@ -227,7 +237,7 @@ class Dashboard(models.AbstractModel):
         durations = {station.id: avg for station, avg in snapshots._read_group(
             history + [('duration_valid', '=', True)], ['station_id'], ['elapsed_minutes:avg'])}
         for station, count, parcel_count, duration, required, collected, clean_count in snapshots._read_group(
-                history, ['station_id'], ['__count', 'parcel_count:sum', 'elapsed_minutes:avg', 'required_categories:sum', 'collected_categories:sum', 'clean_shipment:sum']):
+                history, ['station_id'], ['__count', 'verified_parcel_count:sum', 'elapsed_minutes:avg', 'required_categories:sum', 'collected_categories:sum', 'clean_shipment:sum']):
             performance.append({'station': station.display_name, 'warehouse': station.warehouse_id.display_name,
                 'shipments': count, 'parcels': parcel_count, 'elapsed_minutes': durations.get(station.id),
                 'evidence': 100*collected/required if required else None, 'first_pass': 100*clean_count/count if count else None,
@@ -284,7 +294,8 @@ class Dashboard(models.AbstractModel):
             buckets[str(day)] = {'date': str(day), 'shipments': 0, 'parcels': 0, 'rejected': 0, 'approved': 0}
             day += timedelta(days=7 if interval == 'week' else 1)
         for model, timestamp, domain, measures, names in [
-            ('gt.packing.shipment.snapshot', 'completed_at', history, ['__count', 'parcel_count:sum'], ['shipments', 'parcels']),
+            ('gt.packing.shipment.snapshot', 'completed_at', history, ['__count'], ['shipments']),
+            ('gt.packing.parcel', 'session_id.verified_at', [('session_id.'+f, op, v) for f, op, v in scope] + [('session_id.state', 'in', ['verified', 'completed']), ('allocation_ids', 'any', [('quantity', '>', 0)])], ['__count'], ['parcels']),
             ('gt.packing.scan', 'scanned_at', [('session_id.'+f, op, v) for f, op, v in scope] + [('result', '=', 'rejected')], ['__count'], ['rejected']),
             ('gt.packing.exception', 'approved_at', [('session_id.'+f, op, v) for f, op, v in scope] + [('approved_at', '!=', False)], ['__count'], ['approved'])]:
             domain = domain + [(timestamp, '>=', dates[0]), (timestamp, '<', dates[1])]

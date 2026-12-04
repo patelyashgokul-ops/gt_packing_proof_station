@@ -62,6 +62,12 @@ class TestDashboardMetrics(DashboardCase):
         expected = (self.session.verified_at-self.session.started_at).total_seconds()/60
         self.assertAlmostEqual(self.metric('duration')['value'], expected)
 
+    def test_T15_invalid_duration(self):
+        from ..models.dashboard import elapsed_minutes
+        for payload in ({}, {'started_at': 'bad', 'verified_at': 'bad'},
+                        {'started_at': '2026-01-02 00:00:00', 'verified_at': '2026-01-01 00:00:00'}):
+            self.assertIsNone(elapsed_minutes(payload))
+
     def test_T26_all_count_drilldowns(self):
         for key in ('pending', 'packing', 'review', 'verified', 'completed', 'exceptions', 'approvals', 'weight', 'evidence'):
             self.assert_drilldown(key)

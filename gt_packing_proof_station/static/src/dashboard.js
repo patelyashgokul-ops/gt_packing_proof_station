@@ -4,7 +4,7 @@ import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { _t } from "@web/core/l10n/translation";
 import { formatFloat } from "@web/core/utils/numbers";
-import { deserializeDateTime, formatDateTime } from "@web/core/l10n/dates";
+import { deserializeDate, deserializeDateTime, formatDate, formatDateTime } from "@web/core/l10n/dates";
 import { user } from "@web/core/user";
 
 export class PackingDashboard extends Component {
@@ -26,7 +26,7 @@ export class PackingDashboard extends Component {
         ];
         this.periods = [ ["today", _t("Today")], ["yesterday", _t("Yesterday")], ["last7", _t("Last 7 Days")],
             ["last30", _t("Last 30 Days")], ["month", _t("This Month")], ["last_month", _t("Last Month")], ["custom", _t("Custom Range")] ];
-        this.series = [ {key: "shipments", label: _t("Completed shipments")}, {key: "parcels", label: _t("Parcels in completed shipments")},
+        this.series = [ {key: "shipments", label: _t("Completed shipments")}, {key: "parcels", label: _t("Verified nonempty parcels (verification date)")},
             {key: "rejected", label: _t("Rejected scan attempts")}, {key: "approved", label: _t("Exception approvals recorded")} ];
         onWillStart(() => this.load());
     }
@@ -66,7 +66,23 @@ export class PackingDashboard extends Component {
     open(action) { return this.action.doAction(action); }
     number(value) { return value === null || value === undefined ? _t("N/A") : formatFloat(value, {digits: [16, 1]}); }
     date(value) { return value ? formatDateTime(deserializeDateTime(value)) : ""; }
-    label(value) { return value.replaceAll("_", " "); }
+    dateOnly(value) { return value ? formatDate(deserializeDate(value)) : ""; }
+    label(value, context) {
+        if (context === "photo" && value === "missing") { return _t("Missing required photographs"); }
+        const labels = { passed: _t("Passed"), pending: _t("Pending"), mismatch: _t("Mismatch"),
+            exception: _t("Exception Approved"), missing: _t("Missing Weight"), not_required: _t("Not Required"),
+            invalidated: _t("Invalidated"), measured: _t("Measured"), required: _t("Required"), unmeasured: _t("Unmeasured"),
+            complete: _t("Complete"), approved: _t("Exception Approved"), open_box: _t("Open Box"),
+            sealed_parcel: _t("Sealed Parcel"), shipping_label: _t("Shipping Label"), damage: _t("Damage (optional)"), other: _t("Other (optional)"),
+            unknown_barcode: _t("Unknown barcode"), wrong_product: _t("Wrong product"), excess_quantity: _t("Excess quantity"),
+            missing_quantity: _t("Missing quantity"), lot_mismatch: _t("Lot mismatch"), serial_mismatch: _t("Serial mismatch"),
+            lot_serial_mismatch: _t("Lot / serial mismatch"), missing_product_weight: _t("Missing product weight"), weight_mismatch: _t("Weight mismatch"),
+            missing_photo: _t("Missing required photograph"), delivery_changed: _t("Delivery changed"),
+            open: _t("Open"), under_review: _t("Under review"), resolved: _t("Resolved"), rejected: _t("Rejected"),
+            superseded: _t("Superseded"), draft: _t("Draft"), packing: _t("In packing"), review: _t("Awaiting review"), verified: _t("Verified"),
+            assigned: _t("Ready"), confirmed: _t("Waiting"), waiting: _t("Waiting for another operation") };
+        return labels[value] || value.replaceAll("_", " ");
+    }
     bar(value, key) {
         const maximum = Math.max(1, ...this.state.data.trend.rows.map((r) => r[key]));
         return `height:${100*value/maximum}%`;
