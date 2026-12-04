@@ -14,14 +14,13 @@ from ..models.workflow import update
 
 class TestVerificationConcurrency(unittest.TestCase):
     def race(self, kind):
-        fixture = committed_fixture(self.registry, label='Phase 3 ' + kind)
+        fixture = committed_fixture(self.registry, label='Phase 3 ' + kind, product_weight=1)
         buffer = io.BytesIO()
         Image.new('RGB', (8, 8), 'blue').save(buffer, format='PNG')
         encoded = base64.b64encode(buffer.getvalue()).decode()
         with self.registry.cursor() as cr:
             env = api.Environment(cr, fixture['users'][0], {})
             session = env['gt.packing.session'].browse(fixture['session'])
-            session.picking_id.move_ids.product_id.weight = 1
             update(session, {'policy_snapshot': {'require_item_verification': True,
                 'require_weight_check': True, 'weight_tolerance_mode': 'percentage', 'weight_tolerance_percent': 5,
                 'allow_weight_exception_approval': True, 'allow_missing_photo_exception_approval': True,

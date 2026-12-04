@@ -8,7 +8,7 @@ from odoo import api, SUPERUSER_ID
 from odoo.exceptions import ValidationError
 
 
-def committed_fixture(registry, serial=False, quantity=1, label='Race'):
+def committed_fixture(registry, serial=False, quantity=1, label='Race', product_weight=0):
     with registry.cursor() as cr:
         env = api.Environment(cr, SUPERUSER_ID, {})
         token = uuid.uuid4().hex
@@ -22,7 +22,7 @@ def committed_fixture(registry, serial=False, quantity=1, label='Race'):
             'warehouse_id': warehouse.id, 'authorized_user_ids': [(6, 0, users.ids)],
             'operation_type_ids': [(6, 0, warehouse.out_type_id.ids)]})
         product = env['product.product'].create({'name': label + ' item', 'barcode': token,
-                                               'tracking': 'serial' if serial else False})
+                                               'tracking': 'serial' if serial else False, 'weight': product_weight})
         picking = env['stock.picking'].create({'picking_type_id': warehouse.out_type_id.id,
             'location_id': warehouse.lot_stock_id.id, 'location_dest_id': env.ref('stock.stock_location_customers').id})
         move = env['stock.move'].create({'product_id': product.id, 'product_uom_qty': quantity,
