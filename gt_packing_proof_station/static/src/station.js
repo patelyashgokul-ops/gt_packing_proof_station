@@ -1,5 +1,5 @@
 /** @odoo-module **/
-import { Component, onWillStart, useEffect, useRef, useState } from "@odoo/owl";
+import { Component, onMounted, onPatched, onWillStart, proxy, signal, useProps } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { router } from "@web/core/browser/router";
@@ -8,21 +8,25 @@ import { user } from "@web/core/user";
 
 export class PackingStation extends Component {
     static template = "gt_packing_proof_station.Station";
-    static props = ["*"];
+    props = useProps();
+    input = signal.ref();
     setup() {
         this.orm = useService("orm");
         this.notification = useService("notification");
-        this.input = useRef("barcode");
-        this.state = useState({ stations: [], station: "", query: "", results: [], session: null,
+        this.state = proxy({ stations: [], station: "", query: "", results: [], session: null,
             parcel: "", barcode: "", lot: "", quantity: 1, busy: false, message: "", success: false,
             pending: null, parcelName: "", reason: "", destination: "", manualProduct: "" });
-        // Focus after OWL has removed the processing disabled attribute from the input.
-        useEffect(() => {
-            if (!this.state.busy && !this.state.pending && this.state.parcel &&
+        // OWL 3 signals hold DOM refs. Restore focus only after the disabled DOM has patched.
+        this.focusAfterPatch = true;
+        const restoreFocus = () => {
+            if (this.focusAfterPatch && !this.state.busy && !this.state.pending && this.state.parcel &&
                 this.state.session?.state === "packing" && !this.state.session.changed) {
+                this.focusAfterPatch = false;
                 this.focus();
             }
-        }, () => [this.state.busy, this.state.pending, this.state.parcel, this.state.session?.id]);
+        };
+        onMounted(restoreFocus);
+        onPatched(restoreFocus);
         onWillStart(async () => {
             this.state.stations = await this.orm.call("gt.packing.session", "station_options", []);
             this.state.station = String(this.state.stations[0]?.id || "");
@@ -60,7 +64,10 @@ export class PackingStation extends Component {
             this.state.message = error.data?.message || error.message || _t("Connection failed. Retry the pending request.");
             this.state.success = false;
             this.notification.add(this.state.message, { type: "danger" });
-        } finally { this.state.busy = false; }
+        } finally {
+            this.focusAfterPatch = true;
+            this.state.busy = false;
+        }
     }
     async search() {
         if (this.state.pending) { return; }
@@ -79,7 +86,7 @@ export class PackingStation extends Component {
         });
         this.focus();
     }
-    focus() { this.input.el?.focus(); }
+    focus() { this.input()?.focus(); }
     pendingKey(id) { return `gt_packing_pending.${user.userId}.${id}`; }
     storePending(pending, id = pending?.session) {
         try {
