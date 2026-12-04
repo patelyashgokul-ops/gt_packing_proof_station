@@ -9,6 +9,9 @@ class FinalReport(models.AbstractModel):
 
     @api.model
     def _get_report_values(self, docids, data=None):
+        docids = docids or []
+        if not docids:
+            raise ValidationError(_('Select at least one completed shipment.'))
         docs = self.env['gt.packing.shipment.snapshot'].browse(docids).exists()
         if len(docs) != len(set(docids)):
             raise ValidationError(_('Requested shipment evidence does not exist.'))
@@ -31,6 +34,9 @@ class ReviewReport(models.AbstractModel):
 
     @api.model
     def _get_report_values(self, docids, data=None):
+        docids = docids or []
+        if not docids:
+            raise ValidationError(_('Select at least one packing session.'))
         docs = self.env['gt.packing.session'].browse(docids).exists()
         if len(docs) != len(set(docids)):
             raise ValidationError(_('Requested packing session does not exist.'))
