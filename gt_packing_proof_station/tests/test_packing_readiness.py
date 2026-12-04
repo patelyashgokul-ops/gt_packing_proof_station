@@ -32,11 +32,17 @@ class TestPackingReadiness(ProofCase):
     def test_T71_reopen_invalidates_final(self):
         self.measure()
         self.session.complete_verification()
+        original_fingerprint = self.session.final_fingerprint
         self.session.with_user(self.manager).reopen_verification('Correct parcel after final review')
         self.assertEqual(self.session.state, 'review')
         self.assertFalse(self.session.final_fingerprint)
         self.assertFalse(self.session.verified_at)
         self.assertEqual(self.session.workflow_history[-1]['action'], 'reopen_verification')
+        self.measure(2.19, reason='Correct manual scale transcription')
+        self.session.complete_verification()
+        self.assertNotEqual(self.session.final_fingerprint, original_fingerprint)
+        verified_events = [event for event in self.session.workflow_history if event['action'] == 'verified']
+        self.assertEqual(verified_events[0]['details']['fingerprint'], original_fingerprint)
 
     def test_T72_verified_immutable(self):
         self.measure()

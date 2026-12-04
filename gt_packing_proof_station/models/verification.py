@@ -659,11 +659,13 @@ class Session(models.Model):
             return dict(self.station_state(), verification_error='\n'.join(readiness['blocking_requirements']))
         facts = {'delivery': self.snapshot_fingerprint, 'revision': self.revision,
                  'parcels': [self._weight_facts(p) for p in self.parcel_ids],
+                 'measurements': [(p.id, p.current_weight_id.id, p.current_weight_id.actual_weight_kg,
+                    p.current_weight_id.input_fingerprint) for p in self.parcel_ids],
                  'evidence': self.parcel_ids.evidence_ids.filtered('active').ids,
                  'approvals': self.exception_ids.filtered(lambda e: self._valid_approval(e)).ids}
         update(self, {'state': 'verified', 'verified_at': fields.Datetime.now(), 'verified_by': self.env.uid,
                       'final_fingerprint': fingerprint(facts)})
-        self._audit('verified')
+        self._audit('verified', details={'fingerprint': self.final_fingerprint, 'readiness': readiness})
         return self.station_state()
 
     def reopen_verification(self, reason):

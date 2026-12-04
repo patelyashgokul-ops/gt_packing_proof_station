@@ -62,10 +62,10 @@ class Session(models.Model):
         self.env.invalidate_all()
         self._authorize()
 
-    def _audit(self, action, reason=''):
+    def _audit(self, action, reason='', details=None):
         update(self, {'workflow_history': [*(self.workflow_history or []), {
             'action': action, 'reason': reason, 'actor': self.env.uid,
-            'at': fields.Datetime.to_string(fields.Datetime.now())}]})
+            'at': fields.Datetime.to_string(fields.Datetime.now()), 'details': details or {}}]})
 
     def _delivery_facts(self):
         facts = super()._delivery_facts()
