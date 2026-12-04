@@ -91,6 +91,9 @@ class TestProofDeliveryGuard(ProofCase):
         self.measure(1.7, reason='New measurement supersedes approved value')
         self.assertIn('approval_invalidated', self.session.audit_event_ids.mapped('event_type'))
         self.assertIn('weight_corrected', self.session.audit_event_ids.mapped('event_type'))
+        correction = self.session.audit_event_ids.filtered(lambda e: e.event_type == 'weight_corrected')
+        self.assertEqual(correction.previous_values['actual_weight_kg'], 1.8)
+        self.assertEqual(correction.new_values['actual_weight_kg'], 1.7)
         self.force_verified_fixture()
         with self.assertRaises(ValidationError):
             self.picking.with_context(skip_backorder=True).button_validate()

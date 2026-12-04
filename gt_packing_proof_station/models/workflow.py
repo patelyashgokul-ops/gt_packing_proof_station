@@ -16,20 +16,33 @@ def insert(env, model, values):
         for record in records:
             action = event_types[model]
             reason = ''
+            previous, current = {}, {'record_id': record.id}
             if model == 'gt.packing.scan':
                 action = 'scan_corrected' if record.event_type == 'reversal' or record.origin_event_id else 'scan_' + record.result
                 reason = record.result_reason or ''
+                current.update(quantity=record.quantity, result=record.result)
             elif model == 'gt.packing.weight':
                 action = 'weight_corrected' if record.superseded_id else 'weight_recorded'
                 reason = record.correction_reason or ''
+                current.update(actual_weight_kg=record.actual_weight_kg,
+                    expected_weight_kg=record.expected_weight_kg, outcome=record.outcome)
+                if record.superseded_id:
+                    previous = {'record_id': record.superseded_id.id,
+                        'actual_weight_kg': record.superseded_id.actual_weight_kg,
+                        'outcome': record.superseded_id.outcome}
             elif model == 'gt.packing.evidence':
                 action = 'photo_replaced' if record.superseded_id else 'photo_uploaded'
                 reason = record.replacement_reason or ''
+                current.update(category=record.category, checksum=record.content_checksum)
+                if record.superseded_id:
+                    previous = {'record_id': record.superseded_id.id,
+                        'checksum': record.superseded_id.content_checksum}
             record.session_id._audit(action, reason, details={
                 '_source_event': True,
                 'record_model': model, 'record_id': record.id,
                 'parcel_id': record.parcel_id.id,
                 'product_id': record.product_id.id if model == 'gt.packing.scan' else False,
+                'previous': previous, 'new': current,
                 'result': record.result if model == 'gt.packing.scan' else 'success'})
     if model == 'gt.packing.allocation' and 'gt.packing.audit.event' in env:
         for record in records:
