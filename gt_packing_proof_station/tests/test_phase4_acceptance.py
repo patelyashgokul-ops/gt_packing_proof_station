@@ -45,6 +45,8 @@ class TestPhase4Acceptance(CompletionCase):
         self.assertEqual(picking.date_done, timestamp)
         self.assertFalse(picking.packing_session_ids)
         self.assertFalse(picking.packing_enforcement_policy_id)
+        self.assertFalse(picking.packing_enforced)
+        self.assertFalse(picking.packing_outstanding_blockers)
 
     def test_T68_replacement_after_return_requires_own_verification(self):
         self.verify()

@@ -698,7 +698,8 @@ class Picking(models.Model):
         lock_scopes(self.env, [*operations.ids, *extra_operation_ids])
 
     def _packing_completion_info(self):
-        required = self._packing_required()
+        required = self._packing_required().filtered(lambda p: p.state not in ('done', 'cancel')
+            or p.state == 'done' and p.sudo().packing_enforcement_policy_id)
         for picking in self:
             picking.packing_enforced = picking in required
             session = picking.current_packing_session_id
