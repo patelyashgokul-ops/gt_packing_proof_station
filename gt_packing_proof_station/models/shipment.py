@@ -727,6 +727,12 @@ class Picking(models.Model):
         required = self.filtered(lambda p: p.state not in ('done', 'cancel'))._packing_required()
         required._packing_lock()
         if required:
+            for table, identifiers in [('stock_lot', required.move_line_ids.lot_id.ids),
+                    ('stock_package', (required.move_line_ids.package_id | required.move_line_ids.result_package_id).ids)]:
+                if identifiers:
+                    self.env.cr.execute('SELECT id FROM ' + table + ' WHERE id IN %s ORDER BY id FOR SHARE', [tuple(sorted(identifiers))])
+            self.env['stock.lot'].invalidate_model()
+            self.env['stock.package'].invalidate_model()
             self.env.cr.execute('SELECT id FROM gt_packing_policy WHERE company_id IN %s AND operation_type_id IN %s ORDER BY id FOR SHARE',
                 [tuple(required.company_id.ids), tuple(required.picking_type_id.ids)])
             self.env['gt.packing.policy'].invalidate_model()
