@@ -84,10 +84,15 @@ class Policy(models.Model):
             raise ValidationError(_('An enforced policy cannot be weakened or deactivated. A controlled policy migration is required.'))
         before = {p.id: dict(p._snapshot(), active=p.active, company_id=p.company_id.id,
             operation_type_id=p.operation_type_id.id) for p in self}
+        if vals.get('delivery_enforcement'):
+            # Acquire parent locks before UPDATE takes a policy row lock.
+            self.env['stock.picking'].search([('company_id', 'in', self.company_id.ids),
+                ('picking_type_id', 'in', self.operation_type_id.ids),
+                ('state', 'not in', ['done', 'cancel'])], order='id')._packing_lock()
         result = super().write(vals)
         for policy in self:
             self.env['gt.packing.policy.event']._record(policy, before[policy.id], policy._snapshot())
-            if policy.delivery_enforcement:
+            if vals.get('delivery_enforcement') and policy.delivery_enforcement:
                 policy._stamp_open_deliveries()
         return result
 
