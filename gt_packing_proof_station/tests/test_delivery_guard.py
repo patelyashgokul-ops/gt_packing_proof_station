@@ -18,6 +18,9 @@ class TestDeliveryGuard(CompletionCase):
         original = dict(self.session.policy_snapshot)
         self.policy.with_user(self.manager).revise_requirements({'require_shipping_label_photo': True}, 'Mandatory label evidence now required')
         self.assertEqual(self.session.policy_snapshot, original)
+        self.assertEqual(self.session.state, 'review')
+        self.assertFalse(self.session.final_fingerprint)
+        self.assertFalse(self.session.evaluate_readiness()['ready'])
         with self.assertRaisesRegex(ValidationError, 'policy requirements changed'):
             self.picking.with_context(skip_backorder=True).button_validate()
         result = self.session.with_user(self.manager).create_packing_revision('Apply revised photo requirements to this delivery')

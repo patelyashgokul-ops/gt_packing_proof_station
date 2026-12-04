@@ -96,6 +96,10 @@ class Policy(models.Model):
                 raise ValidationError(_('Enforcement requires an active warehouse outgoing policy with item verification. Dropshipping is unsupported.'))
 
     def write(self, vals):
+        with self.env.cr.savepoint():
+            return self._write_policy(vals)
+
+    def _write_policy(self, vals):
         self.check_access('write')
         if vals.get('delivery_enforcement') and not self._enforcement_release_ready():
             raise ValidationError(_('Delivery enforcement is unavailable until Phase 4 acceptance is complete.'))
@@ -145,10 +149,25 @@ class Policy(models.Model):
         with self.env.cr.savepoint():
             super(Policy, self).write(dict(changes, configuration_revision=self.configuration_revision + 1))
             self.env['gt.packing.policy.event']._record(self, before, self._snapshot(), reason)
+            sessions = self.env['gt.packing.session'].sudo().search([('picking_id', 'in', pickings.ids),
+                ('policy_id', '=', self.id), ('state', 'in', ['draft', 'packing', 'review', 'verified'])])
+            for session in sessions:
+                values = {'verified_at': False, 'verified_by': False, 'final_fingerprint': False}
+                if session.state == 'verified':
+                    values['state'] = 'review'
+                update(session, values)
+                for exception in session.exception_ids.filtered(lambda e: e.state == 'approved'):
+                    session._decision(exception, 'superseded', reason)
+                session._audit('verification_invalidated', reason, {'_source_event': True,
+                    'new': {'policy_id': self.id, 'configuration_revision': self.configuration_revision}})
         return True
 
     @api.model_create_multi
     def create(self, vals_list):
+        with self.env.cr.savepoint():
+            return self._create_policies(vals_list)
+
+    def _create_policies(self, vals_list):
         if any(v.get('delivery_enforcement') for v in vals_list) and not self._enforcement_release_ready():
             raise ValidationError(_('Delivery enforcement is unavailable until Phase 4 acceptance is complete.'))
         lock_scopes(self.env, [v['operation_type_id'] for v in vals_list
@@ -232,6 +251,14 @@ class Session(models.Model):
         self._authorize()
         self.picking_id._packing_scope_lock()
         return super()._lock()
+
+    def _current(self):
+        current = super()._current()
+        if current and self.policy_id.delivery_enforcement:
+            applied = {k: v for k, v in (self.policy_snapshot or {}).items() if k != 'delivery_enforcement'}
+            effective = {k: v for k, v in self.policy_id._snapshot().items() if k != 'delivery_enforcement'}
+            current = applied == effective
+        return current
 
     def link_native_package(self, parcel_id, package_id, reason):
         self.ensure_one()
@@ -395,7 +422,7 @@ class Session(models.Model):
     def _guard_shipment(self):
         self.ensure_one()
         picking = self.picking_id
-        if self.state != 'verified' or self.company_id != picking.company_id:
+        if self.company_id != picking.company_id:
             raise ValidationError(_('Delivery %s requires a verified packing session.', picking.name))
         policy = self.env['gt.packing.policy'].search([('company_id', '=', picking.company_id.id),
             ('operation_type_id', '=', picking.picking_type_id.id), ('delivery_enforcement', '=', True)], limit=1)
@@ -403,6 +430,8 @@ class Session(models.Model):
                 {k: v for k, v in (self.policy_snapshot or {}).items() if k != 'delivery_enforcement'} !=
                 {k: v for k, v in policy._snapshot().items() if k != 'delivery_enforcement'}):
             raise ValidationError(_('Delivery %s: packing policy requirements changed. Create a new packing revision.', picking.name))
+        if self.state != 'verified':
+            raise ValidationError(_('Delivery %s requires a verified packing session.', picking.name))
         readiness = self._readiness()
         if not readiness['ready']:
             raise ValidationError(_('Delivery %(delivery)s: %(requirements)s',
