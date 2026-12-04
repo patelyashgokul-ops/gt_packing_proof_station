@@ -73,7 +73,7 @@
           </div></div></div>
         <div t-if="['packing','review'].includes(s.state)" class="mt-3">
           <label for="pps_category">Evidence category</label><select id="pps_category" class="form-select mb-2" t-model="this.formModels.category"><option t-foreach="s.photo_categories" t-as="category" t-key="category.key" t-att-value="category.key" t-out="category.name"/></select>
-          <label for="pps_photo">Upload photograph (JPEG, PNG, WebP; 10 MiB maximum)</label><input id="pps_photo" type="file" accept="image/jpeg,image/png,image/webp" class="form-control" t-on-change="this.choosePhoto" t-att-disabled="this.locked"/>
+          <label for="pps_photo">Upload photograph (JPEG, PNG; WebP when supported; 10 MiB maximum)</label><input id="pps_photo" type="file" accept="image/jpeg,image/png,image/webp" class="form-control" t-on-change="this.choosePhoto" t-att-disabled="this.locked"/>
           <label for="pps_camera" class="mt-2">Camera capture where supported (use upload if unavailable)</label><input id="pps_camera" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" class="form-control" t-on-change="this.choosePhoto" t-att-disabled="this.locked"/>
           <img t-if="this.state.preview" t-att-src="this.state.preview" alt="Selected photograph preview" class="img-fluid rounded my-2" style="max-height:240px"/>
           <label for="pps_replace">Replace current photograph (requires correction reason)</label><select id="pps_replace" class="form-select" t-model="this.formModels.replaceId"><option value="">Add new photograph</option><option t-foreach="this.activeParcel.evidence" t-as="photo" t-key="photo.id" t-att-value="photo.id"><t t-out="photo.category"/> · <t t-out="photo.time"/></option></select>
@@ -129,7 +129,7 @@
             <button class="btn btn-light" t-on-click="() =&gt; this.parcel('remove')" t-att-disabled="this.locked || !this.state.parcel || s.state !== 'packing' || s.changed" title="Only empty parcels without history can be removed">Remove empty</button></div>
           <h3 class="mt-4">Contents</h3><p t-if="!this.activeContents.length" class="text-muted">No verified allocations in this parcel.</p>
           <div t-foreach="this.activeContents" t-as="content" t-key="content_index" class="border-bottom py-2"><strong t-out="content.product"/><div><t t-out="content.quantity"/> <t t-out="content.uom"/> <t t-out="content.lot"/></div></div>
-          <label for="pps_reason" class="mt-4">Correction / cancellation reason</label><input id="pps_reason" class="form-control" t-model="this.formModels.reason" t-att-disabled="this.locked"/>
+          <label for="pps_reason" class="mt-4">Correction / review decision reason</label><input id="pps_reason" class="form-control" t-model="this.formModels.reason" t-att-disabled="this.locked"/>
           <label for="pps_destination" class="mt-3">Transfer destination</label><select id="pps_destination" class="form-select" t-att-disabled="this.locked" t-on-change="(ev) =&gt; this.state.destination = ev.target.value"><option value="" t-att-selected="!this.state.destination">Select destination</option><option t-foreach="s.parcels" t-as="parcel" t-key="parcel.id" t-att-value="parcel.id" t-att-selected="parcel.id.toString() === this.state.destination"><t t-out="parcel.name"/></option></select>
         </aside>
       </div>

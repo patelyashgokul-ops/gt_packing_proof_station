@@ -10,7 +10,11 @@ from ..models.verification import validate_photo
 @tagged('post_install', '-at_install', 'phase3')
 class TestPackingEvidence(ProofCase):
     def test_T27_T28_valid_images(self):
-        for fmt, mime in [('JPEG', 'image/jpeg'), ('PNG', 'image/png'), ('WEBP', 'image/webp')]:
+        formats = [('JPEG', 'image/jpeg'), ('PNG', 'image/png')]
+        from PIL import features
+        if features.check('webp'):
+            formats.append(('WEBP', 'image/webp'))
+        for fmt, mime in formats:
             raw = self.image(fmt=fmt)
             self.assertEqual(validate_photo(base64.b64encode(raw).decode(), mime), raw)
 

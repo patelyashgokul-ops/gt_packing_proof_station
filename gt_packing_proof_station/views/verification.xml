@@ -36,4 +36,12 @@
     <field name="name">gt.packing.session.proof</field><field name="model">gt.packing.session</field><field name="inherit_id" ref="session_form"/>
     <field name="arch" type="xml"><xpath expr="//field[@name='state']" position="after"><field name="verified_by"/><field name="verified_at"/><field name="final_fingerprint"/></xpath></field>
   </record>
+  <record id="parcel_proof_form" model="ir.ui.view">
+    <field name="name">gt.packing.parcel.proof</field><field name="model">gt.packing.parcel</field><field name="inherit_id" ref="parcel_form"/>
+    <field name="arch" type="xml"><xpath expr="//form/sheet" position="inside"><group string="Weight history"><field name="tare_source"/><field name="tare_history"/><field name="current_weight_id"/><field name="weight_ids"><list create="false" edit="false" delete="false"><field name="revision"/><field name="product_weight_kg"/><field name="tare_weight_kg"/><field name="expected_weight_kg"/><field name="actual_weight_kg"/><field name="outcome"/><field name="measured_by"/><field name="measured_at"/><field name="correction_reason"/></list></field></group></xpath></field>
+  </record>
+  <record id="evidence_proof_form" model="ir.ui.view">
+    <field name="name">gt.packing.evidence.proof</field><field name="model">gt.packing.evidence</field><field name="inherit_id" ref="evidence_form"/>
+    <field name="arch" type="xml"><xpath expr="//field[@name='filename']" position="after"><field name="original_filename"/><field name="revision"/><field name="superseded_id"/><field name="replacement_reason"/></xpath></field>
+  </record>
 </odoo>

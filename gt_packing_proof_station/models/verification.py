@@ -4,7 +4,6 @@ Public methods accept observations, never computed outcomes or authenticated met
 Weight comparisons use decimal arithmetic on canonical values without display rounding.
 """
 import base64
-import binascii
 import hashlib
 import io
 import math
@@ -15,6 +14,7 @@ from decimal import Decimal
 from PIL import Image
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
+from odoo.tools.binary import BinaryBytes
 from .foundation import Attachment as AttachmentGuard, fingerprint, finite
 from .workflow import insert, update
 
@@ -424,7 +424,7 @@ class Session(models.Model):
                 'mimetype': mimetype, 'byte_size': len(raw), 'content_checksum': checksum,
                 'uploaded_by': self.env.uid, 'uploaded_at': fields.Datetime.now(), 'notes': str(notes)[:4000],
                 'revision': previous.revision + 1 if previous else 1, 'superseded_id': previous.id,
-                'replacement_reason': reason, 'thumbnail': base64.b64encode(buffer.getvalue())})
+                'replacement_reason': reason, 'thumbnail': BinaryBytes(buffer.getvalue(), filename='preview.jpg')})
             super(AttachmentGuard, attachment).write({'res_id': evidence.id})
             evidence.with_context(_packing_upload=None)._attachment()
             if previous:
@@ -468,8 +468,14 @@ class Session(models.Model):
             # The evidence IDs/checksums tie approvals to this exact active evidence set.
             base = {'parcel': parcel.id, 'revision': self.revision, 'contents': contents, 'policy': policy,
                     'weight': parcel.current_weight_id.id, 'tare': parcel.packaging_weight_kg}
+            if parcel.current_weight_id:
+                weight = parcel.current_weight_id
+                base['measurement'] = {'expected_kg': weight.expected_weight_kg, 'actual_kg': weight.actual_weight_kg,
+                    'difference_kg': weight.difference_kg, 'variance_percent': weight.variance_percent,
+                    'input_fingerprint': weight.input_fingerprint, 'tolerance': weight.applied_tolerance,
+                    'tolerance_mode': weight.tolerance_mode}
             if policy.get('require_weight_check'):
-                _, missing = self._totals(parcel)
+                product_total, missing = self._totals(parcel)
                 if missing:
                     requirements.append(('missing_product_weight', parcel, False,
                         dict(base, missing_products=missing), _('Product weight missing for product IDs: %s', missing)))

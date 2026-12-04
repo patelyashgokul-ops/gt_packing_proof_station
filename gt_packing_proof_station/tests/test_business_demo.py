@@ -41,6 +41,8 @@ class TestBusinessDemo(WorkflowCase):
                 'location_id': self.picking.location_id.id, 'location_dest_id': self.picking.location_dest_id.id})
             move._action_confirm()
             move.quantity = quantity
+        if hasattr(self, '_configure_demo_policy'):
+            self._configure_demo_policy(bank)
         self.session = self.service.browse(self.service.start_packing(self.picking.id, self.station.id)['id'])
         self.session.parcel_action('create', reference='Parcel 1')
         self.box = self.session.parcel_ids[0]

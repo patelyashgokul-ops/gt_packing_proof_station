@@ -8,3 +8,5 @@ from . import test_business_demo
 from . import test_station_ui
 from . import test_weight_calculation, test_weight_tolerance, test_packing_evidence
 from . import test_attachment_security, test_exception_workflow, test_exception_approval, test_packing_readiness
+from . import test_phase3_demo
+from . import test_proof_station_ui
