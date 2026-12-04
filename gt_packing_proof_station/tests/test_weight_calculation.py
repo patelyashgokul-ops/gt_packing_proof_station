@@ -101,6 +101,8 @@ class TestWeightCalculation(ProofCase):
 
     def test_T24_tare_invalidates(self):
         self.measure()
+        with self.assertRaises(ValidationError):
+            self.session.with_user(self.manager).set_tare(self.box.id, True, 'Reject boolean tare input')
         self.session.with_user(self.manager).set_tare(self.box.id, .3, 'Use corrected box tare')
         self.assertFalse(self.session._weight_current(self.box))
         self.assertEqual(self.box.tare_history[-1]['old'], .2)

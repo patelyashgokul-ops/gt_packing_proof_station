@@ -41,9 +41,10 @@ def weight_kg(value, unit):
         if not number.is_finite() or number <= 0:
             raise ValueError()
         result = number * {'kg': Decimal(1), 'g': Decimal('0.001'), 'lb': Decimal('0.45359237')}[unit]
-        if not math.isfinite(float(result)):
+        canonical = float(result)
+        if not math.isfinite(canonical) or canonical <= 0:
             raise ValueError()
-        return float(result)
+        return canonical
     except (ValueError, TypeError, ArithmeticError):
         raise ValidationError(_('Enter a positive finite weight in kg, g or lb.')) from None
 
@@ -305,7 +306,10 @@ class Session(models.Model):
             factor = Decimal(1)
         else:
             raise ValidationError(_('Unsupported native product weight unit.'))
-        return source, float(Decimal(str(value)) * factor), float(factor)
+        normalized = float(Decimal(str(value)) * factor)
+        if value > 0 and normalized <= 0:
+            raise ValidationError(_('Source weight is too small to represent in kilograms.'))
+        return source, normalized, float(factor)
 
     def _editable_proof(self):
         if self.state not in ('packing', 'review') or not self._current():
@@ -409,6 +413,8 @@ class Session(models.Model):
         if len(str(reason).strip()) < 5:
             raise ValidationError(_('A meaningful tare override reason is required.'))
         try:
+            if isinstance(value, bool):
+                raise ValueError()
             value = float(value)
         except (ValueError, TypeError, OverflowError):
             raise ValidationError(_('Invalid tare weight.')) from None

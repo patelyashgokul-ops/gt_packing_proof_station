@@ -7,7 +7,7 @@ from ..models.verification import evaluate
 @tagged('post_install', '-at_install', 'phase3')
 class TestWeightTolerance(ProofCase):
     def test_T10_T11_invalid_measurements(self):
-        for value in (-1, 0, float('inf'), float('nan'), 'bad', True):
+        for value in (-1, 0, float('inf'), float('nan'), 'bad', True, '1e-400', '1e309'):
             with self.subTest(value=value), self.assertRaises(ValidationError):
                 self.measure(value)
         self.assertFalse(self.box.current_weight_id)
