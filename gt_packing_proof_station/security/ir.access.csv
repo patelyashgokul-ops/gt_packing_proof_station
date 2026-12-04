@@ -49,3 +49,7 @@ parent_tracking_event,Parent authorization tracking.event,gt.packing.tracking.ev
 read_tracking_event,Read tracking.event,gt.packing.tracking.event,group_operator,r,"[('session_id','access','read')]"
 company_policy_event,Policy event company,gt.packing.policy.event,,crud,"[('company_id','in',company_ids)]"
 read_policy_event,Read policy events,gt.packing.policy.event,group_manager,r,
+company_shipment_amendment,Amendment company,gt.packing.shipment.amendment,,crud,"[('company_id','in',company_ids)]"
+parent_shipment_amendment,Amendment parent,gt.packing.shipment.amendment,,crud,"[('session_id','access','read')]"
+read_shipment_amendment,Read amendments,gt.packing.shipment.amendment,group_operator,r,"[('session_id','access','read')]"
+wizard_shipment_amendment,Amendment wizard,gt.packing.amendment.wizard,group_manager,crud,

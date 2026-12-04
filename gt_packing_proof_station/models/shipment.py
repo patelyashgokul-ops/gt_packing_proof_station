@@ -345,6 +345,7 @@ class Snapshot(models.Model):
     weight_summary_html = fields.Html(compute='_historical_summaries', sanitize=True)
     exception_summary_html = fields.Html(compute='_historical_summaries', sanitize=True)
     photo_ids = fields.Many2many('gt.packing.evidence', compute='_historical_summaries')
+    amendment_ids = fields.One2many('gt.packing.shipment.amendment', 'snapshot_id')
     _session_unique = models.Constraint('UNIQUE(session_id)', 'A session has exactly one authoritative shipment snapshot.')
     _picking_unique = models.Constraint('UNIQUE(picking_id)', 'A delivery has exactly one authoritative shipment snapshot.')
 
@@ -383,6 +384,61 @@ class Snapshot(models.Model):
         self._report_access()
         return {'type': 'ir.actions.act_window', 'res_model': 'stock.picking', 'res_id': self.picking_id.id,
             'view_mode': 'form', 'name': _('Standard Delivery')}
+
+    def action_amendment(self):
+        self.ensure_one()
+        self._report_access()
+        if not self.env.user.has_group('gt_packing_proof_station.group_manager'):
+            raise AccessError(_('Packing manager required.'))
+        return {'type': 'ir.actions.act_window', 'name': _('Append Shipment Amendment'),
+            'res_model': 'gt.packing.amendment.wizard', 'view_mode': 'form', 'target': 'new',
+            'context': {'default_snapshot_id': self.id, 'default_tracking_reference': self.picking_id.carrier_tracking_ref,
+                'default_carrier_id': self.picking_id.carrier_id.id}}
+
+    def append_amendment(self, reason, tracking_reference=None, carrier_id=False):
+        self.ensure_one()
+        self._report_access()
+        if not self.env.user.has_group('gt_packing_proof_station.group_manager'):
+            raise AccessError(_('Packing manager required.'))
+        if not isinstance(reason, str) or len(reason.strip()) < 10:
+            raise ValidationError(_('A meaningful amendment reason of at least 10 characters is required.'))
+        self.picking_id._packing_lock()
+        if tracking_reference is not None:
+            carrier = self.env['delivery.carrier'].browse(carrier_id).exists()
+            carrier.check_access('read')
+            self.picking_id.with_context(packing_amendment_reason=reason).write({
+                'carrier_id': carrier.id, 'carrier_tracking_ref': str(tracking_reference).strip()[:512]})
+        record = insert(self.env, 'gt.packing.shipment.amendment', {'session_id': self.session_id.id,
+            'snapshot_id': self.id, 'actor_id': self.env.uid, 'event_timestamp': fields.Datetime.now(), 'reason': reason.strip()})
+        self.session_id._audit('authorized_post_completion_amendment', reason, {'amendment': record.id})
+        return True
+
+
+class ShipmentAmendment(models.Model):
+    _name = 'gt.packing.shipment.amendment'
+    _inherit = 'gt.packing.child'
+    _description = 'Append-only shipment amendment note'
+    _order = 'id desc'
+    snapshot_id = fields.Many2one('gt.packing.shipment.snapshot', required=True, ondelete='restrict', index=True)
+    actor_id = fields.Many2one('res.users', required=True, ondelete='restrict')
+    event_timestamp = fields.Datetime(required=True)
+    reason = fields.Text(required=True)
+
+
+class AmendmentWizard(models.TransientModel):
+    _name = 'gt.packing.amendment.wizard'
+    _description = 'Authorized shipment amendment'
+    snapshot_id = fields.Many2one('gt.packing.shipment.snapshot', required=True)
+    update_tracking = fields.Boolean()
+    tracking_reference = fields.Char()
+    carrier_id = fields.Many2one('delivery.carrier')
+    reason = fields.Text(required=True)
+
+    def action_apply(self):
+        self.ensure_one()
+        self.snapshot_id.append_amendment(self.reason,
+            self.tracking_reference or '' if self.update_tracking else None, self.carrier_id.id)
+        return {'type': 'ir.actions.act_window_close'}
 
 
 class TrackingEvent(models.Model):
@@ -524,7 +580,7 @@ class Picking(models.Model):
                     'snapshot_id': snapshot.id, 'previous_tracking_reference': before[picking.id][0],
                     'new_tracking_reference': picking.carrier_tracking_ref or '', 'carrier_snapshot': picking.carrier_id.name or '',
                     'source': 'native_record_unspecified', 'actor_id': self.env.uid,
-                    'event_timestamp': fields.Datetime.now(), 'reason': _('Standard delivery tracking fields updated.')})
+                    'event_timestamp': fields.Datetime.now(), 'reason': self.env.context.get('packing_amendment_reason') or _('Standard delivery tracking fields updated; origin unspecified.')})
                 snapshot.session_id._audit('tracking_amended', details={'previous': before[picking.id][0], 'new': picking.carrier_tracking_ref or ''})
         return result
 
