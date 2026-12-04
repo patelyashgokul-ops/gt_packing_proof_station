@@ -109,6 +109,11 @@ approved. Rejected historical attempts remain diagnostic and resolved; they do n
 shipment. Weight mismatch, missing product weights and exact missing photo categories are policy
 exceptions. Current facts are fingerprinted; repeated evaluation reuses the current exception.
 Changed facts supersede stale issues; corrected facts resolve them. Old approval metadata is retained.
+Hard issue snapshots retain expected/actual quantities, product/lot identities, parcel/allocation
+identities and source shipment fingerprints; stale-delivery issues also retain both native snapshots.
+Hard review requests and supervisor returns are supported, but never permit approval or readiness.
+Routine hard-fact revisions preserve audit history without flooding chatter; approved exceptions
+becoming obsolete, rejection and explicit correction requests receive appropriate internal notes.
 
 Operators request review. Supervisors return for correction. Managers approve/reject only specific
 eligible exceptions with a meaningful reason and current input fingerprint. Every action authorizes
