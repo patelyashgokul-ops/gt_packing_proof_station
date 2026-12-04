@@ -21,6 +21,7 @@ class TestIntegrity(PackingCase):
         parcel = self.parcel(session)
         evidence = self.evidence(session,parcel)
         self.operator.company_ids = [(4,self.company2.id)]
+        self.supervisor.company_ids = [(4,self.company2.id)]
         for record in (session,parcel,evidence,evidence.attachment_id):
             with self.assertRaises(AccessError):
                 record.with_user(self.operator).with_context(allowed_company_ids=[self.company2.id]).read(['id'])
@@ -153,7 +154,7 @@ class TestIntegrity(PackingCase):
     def test_weight_units_and_missing_weight(self):
         lines=self.env['gt.packing.line']
         self.assertIsNone(lines._product_weight_kg(self.products[1]))
-        self.env['ir.config_parameter'].set_param('product.weight_in_lbs','1')
+        self.env['ir.config_parameter'].set_str('product.weight_in_lbs','1')
         self.assertAlmostEqual(lines._product_weight_kg(self.products[0]),0.45359237,places=6)
 
     def test_cross_company_parents(self):
