@@ -60,6 +60,8 @@ class TestEvidenceReport(CompletionCase, HttpCase):
         self.assertIn(b'DRAFT - PACKING REVIEW', html)
         self.assertIn(b'This is not evidence of completed shipment', html)
         self.assertNotIn(b'FINAL SHIPMENT EVIDENCE', html)
+        self.assertIn(b'Parcel weight verification:', html)
+        self.assertIn(b'Photograph completeness:', html)
 
     def test_T54_final_unavailable_before_completion(self):
         with self.assertRaises(ValidationError):
@@ -74,6 +76,11 @@ class TestEvidenceReport(CompletionCase, HttpCase):
             'gt_packing_proof_station.report_final', snapshot.ids)
         self.assertEqual(kind, 'pdf')
         self.assertTrue(pdf.startswith(b'%PDF-'))
+        import fitz
+        document = fitz.open(stream=pdf, filetype='pdf')
+        text = '\n'.join(page.get_text() for page in document)
+        self.assertIn('Parcel weight verification:', text)
+        self.assertIn('Photograph completeness:', text)
         artifact = Path(__file__).resolve().parents[1] / '.test' / 'p4-evidence.pdf'
         artifact.write_bytes(pdf)
         (artifact.parent / 'p4-pdf-timing.txt').write_text('Actual single-parcel PDF render: %.4f seconds\n' % (time.perf_counter() - started))

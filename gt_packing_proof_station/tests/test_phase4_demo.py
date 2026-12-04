@@ -97,5 +97,11 @@ class TestPhase4BusinessDemo(TestBusinessDemo, HttpCase):
             'gt_packing_proof_station.report_final', snapshot.ids)
         self.assertEqual(kind, 'pdf')
         self.assertTrue(pdf.startswith(b'%PDF-'))
+        import fitz
+        text = '\n'.join(page.get_text() for page in fitz.open(stream=pdf, filetype='pdf'))
+        self.assertIn('Parcel weight verification:', text)
+        self.assertIn('Exception approved.', text)
+        self.assertIn('Photograph completeness:', text)
+        self.assertIn('Complete.', text)
         (root / 'p4-business-evidence.pdf').write_bytes(pdf)
         (root / 'p4-multi-parcel-pdf-timing.txt').write_text('Actual two-parcel / six-photo PDF render: %.4f seconds\n' % (time.perf_counter() - started))
