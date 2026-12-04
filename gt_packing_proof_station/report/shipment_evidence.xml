@@ -1,0 +1,99 @@
+<odoo>
+  <record id="paperformat_evidence" model="report.paperformat">
+    <field name="name">Packing Evidence A4</field><field name="format">A4</field>
+    <field name="orientation">Portrait</field><field name="margin_top">38</field>
+    <field name="margin_bottom">22</field><field name="margin_left">12</field><field name="margin_right">12</field>
+    <field name="header_spacing">28</field><field name="dpi">90</field>
+  </record>
+  <record id="report_final" model="ir.actions.report">
+    <field name="name">Final Shipment Evidence</field><field name="model">gt.packing.shipment.snapshot</field>
+    <field name="report_type">qweb-pdf</field><field name="report_name">gt_packing_proof_station.shipment_evidence</field>
+    <field name="report_file">gt_packing_proof_station.shipment_evidence</field>
+    <field name="paperformat_id" ref="paperformat_evidence"/>
+    <field name="group_ids" eval="[(4, ref('group_operator'))]"/>
+  </record>
+  <record id="report_review" model="ir.actions.report">
+    <field name="name">Draft Packing Review</field><field name="model">gt.packing.session</field>
+    <field name="report_type">qweb-pdf</field><field name="report_name">gt_packing_proof_station.packing_review</field>
+    <field name="report_file">gt_packing_proof_station.packing_review</field>
+    <field name="paperformat_id" ref="paperformat_evidence"/>
+    <field name="group_ids" eval="[(4, ref('group_operator'))]"/>
+  </record>
+  <template id="shipment_evidence"><t t-call="web.html_container"><t t-foreach="entries" t-as="entry"><t t-call="gt_packing_proof_station.evidence_document"/></t></t></template>
+  <template id="packing_review"><t t-call="web.html_container"><t t-foreach="entries" t-as="entry"><t t-call="gt_packing_proof_station.evidence_document"/></t></t></template>
+  <template id="evidence_document">
+    <t t-set="o" t-value="entry['record']"/><t t-set="f" t-value="entry['facts']"/>
+    <t t-call="web.external_layout">
+      <div class="page">
+        <style>
+          .pps-report { font-size: 10px; color: #243247; }
+          .pps-report h1 { font-size: 23px; color: #163754; margin: 12px 0; }
+          .pps-report h2 { font-size: 15px; color: #163754; margin-top: 18px; border-bottom: 1px solid #ccd5df; padding-bottom: 5px; }
+          .pps-report table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+          .pps-report th, .pps-report td { padding: 6px; vertical-align: top; overflow-wrap: anywhere; word-wrap: break-word; }
+          .pps-report th { background: #eaf0f5; }
+          .pps-report thead { display: table-header-group; }
+          .pps-report tr, .pps-photo { page-break-inside: avoid; }
+          .pps-report .pps-mark { padding: 8px; border: 2px solid #163754; font-weight: bold; }
+          .pps-report .pps-small { font-size: 9px; word-wrap: break-word; }
+          .pps-photo img { max-height: 180px; max-width: 290px; width: auto; height: auto; }
+        </style>
+        <div class="pps-report">
+          <div class="pps-mark"><t t-if="draft">DRAFT - PACKING REVIEW<br/>This is not evidence of completed shipment.</t><t t-else="">FINAL SHIPMENT EVIDENCE</t></div>
+          <h1>Packing &amp; Shipment Evidence Report</h1>
+          <p>Report reference: <span t-out="o.name"/> · Company at verification: <span t-out="f['company']"/></p>
+          <h2>Shipment Details</h2>
+          <table><tbody>
+            <tr><td>Delivery<br/><strong t-out="f['delivery']"/></td><td>Sales order / origin<br/><span t-out="f['sale_order'] or 'Unavailable'"/></td><td>Customer<br/><span t-out="f['customer'] or 'Unavailable'"/></td></tr>
+            <tr><td>Warehouse<br/><span t-out="f['warehouse']"/></td><td>Carrier at completion<br/><span t-out="f['carrier'] or 'Unavailable'"/></td><td>Original tracking reference<br/><span t-out="f['tracking'] or 'Unavailable'"/></td></tr>
+            <tr><td colspan="2">Packing session<br/><span t-out="f['session']"/></td><td>Revision <span t-out="f['revision']"/></td></tr>
+            <tr><td colspan="3">Shipment completion: <span t-if="not draft" t-field="o.completed_at"/><span t-if="draft">Not completed</span></td></tr>
+          </tbody></table>
+          <h2>Verification Summary</h2>
+          <p t-if="not draft">Item quantities and tracked identities verified against standard stock completion. Final shipment verification: Verified.</p>
+          <p t-if="draft">Current session state: <span t-out="o.state"/>. Requirements may still be outstanding.</p>
+          <p>Approved exceptions: <span t-out="len(f['exceptions'])"/>. Weight outcomes and missing approved photographs are stated individually below.</p>
+          <h2>Packed Product Details</h2>
+          <table><thead><tr><th style="width:29%">Product / reference / barcode</th><th>Verified</th><th>Shipped</th><th>UoM</th><th style="width:21%">Lot / serial</th><th>Parcel</th></tr></thead><tbody>
+            <tr t-foreach="f['products']" t-as="product"><td><span t-out="product['name']"/><br/><span t-out="product['reference']"/><br/><span t-out="product['barcode']"/></td><td t-out="product['verified_qty']"/><td><span t-if="not draft" t-out="product['shipped_qty']"/><span t-else="">Pending</span></td><td t-out="product['uom']"/><td t-out="product['lot'] or '—'"/><td t-out="product['parcel']"/></tr>
+          </tbody></table>
+          <t t-foreach="f['parcels']" t-as="parcel">
+            <h2>Parcel: <span t-out="parcel['reference']"/></h2>
+            <p><span t-if="parcel['native_package']">Linked native stock package: <span t-out="parcel['native_package']"/></span><span t-else="">Logical packing evidence parcel; no linked native stock package.</span></p>
+            <table><thead><tr><th>Products kg</th><th>Tare kg</th><th>Expected kg</th><th>Actual kg</th><th>Difference kg</th><th>Variance %</th></tr></thead><tbody><tr>
+              <td t-out="'%.3f' % parcel['product_kg']"/><td t-out="'%.3f' % parcel['tare_kg']"/><td t-out="'%.3f' % parcel['expected_kg']"/><td t-out="'%.3f' % parcel['actual_kg']"/><td t-out="'%+.3f' % parcel['difference_kg']"/><td t-out="'%.2f' % parcel['variance_percent']"/>
+            </tr></tbody></table>
+            <p>Applied tolerance: <span t-out="parcel['tolerance']"/> <span t-out="'%' if parcel['tolerance_mode'] == 'percentage' else 'kg'"/>. Recorded weight result: <strong t-out="parcel['weight_result']"/>. Any approved mismatch remains an exception.</p>
+            <h2>Photo Evidence — <span t-out="parcel['reference']"/></h2>
+            <t t-foreach="['open_box','sealed_parcel','shipping_label','damage','other']" t-as="category">
+              <t t-set="photos" t-value="[e for e in f['evidence'] if e['parcel_id'] == parcel['id'] and e['category'] == category]"/>
+              <t t-if="photos"><h3 style="font-size:12px" t-out="category.replace('_',' ').title()"/>
+                <div class="pps-photo" t-foreach="photos" t-as="photo">
+                  <img t-att-src="image_data_uri(entry['photos'][photo['id']].thumbnail)" alt="Recorded packing photograph"/>
+                  <p class="pps-small">Evidence <span t-out="photo['id']"/> · <span t-out="photo['by']"/> · <span t-field="entry['photos'][photo['id']].uploaded_at"/></p>
+                </div>
+              </t>
+              <p t-elif="f['policy'].get('require_%s_photo' % category)"><span t-out="category.replace('_',' ').title()"/>: <strong t-if="any(e['type'] == 'missing_photo' and e['parcel'] == parcel['reference'] and e['facts'].get('category') == category for e in f['exceptions'])">Missing - Exception Approved</strong><strong t-else="">Missing</strong></p>
+            </t>
+          </t>
+          <h2>Approved Exceptions</h2>
+          <p t-if="not f['exceptions']">No approved exceptions.</p>
+          <div t-foreach="f['exceptions']" t-as="exception">
+            <p><strong t-out="exception['type'].replace('_',' ').title()"/> · <span t-out="exception['parcel']"/><br/>Reason: <span t-out="exception['reason']"/><br/>Approved by <span t-out="exception['actor']"/> at <span t-out="exception['at']"/> UTC.</p>
+            <p class="pps-small">Recorded expected and actual facts: <span t-out="exception['facts']"/></p>
+          </div>
+          <h2>Packing and Completion Personnel</h2>
+          <p>Packing operator: <span t-out="f['operator']"/><br/>Verification actor: <span t-out="f['verifier'] or 'Pending'"/><br/>Started: <span t-out="f['started_at']"/> UTC<br/>Verified: <span t-out="f['verified_at'] or 'Pending'"/> UTC<br/>Completion actor: <span t-out="f.get('completion_actor', 'Pending')"/></p>
+          <t t-if="not draft"><h2>Tracking Amendments</h2><p t-if="not entry['tracking_events']">No subsequent tracking amendments recorded.</p>
+            <p t-foreach="entry['tracking_events']" t-as="event"><span t-field="event.event_timestamp"/> · <span t-out="event.previous_tracking_reference or 'Unavailable'"/> → <span t-out="event.new_tracking_reference or 'Unavailable'"/> · <span t-out="event.carrier_snapshot"/> · <span t-field="event.actor_id"/><br/><span t-out="event.reason"/> (Standard delivery record; origin unspecified.)</p>
+          </t>
+          <h2>Evidence Integrity Information</h2>
+          <p class="pps-small" t-if="not draft">Shipment evidence: <span t-out="o.name"/><br/>Snapshot schema version: <span t-out="o.snapshot_version"/><br/>Fingerprint (SHA-256): <span t-out="o.content_fingerprint"/><br/>Original completion: <span t-field="o.completed_at"/></p>
+          <p class="pps-small">Report generated: <span t-out="generated_at"/> UTC.</p>
+          <h2>Evidence Limitations</h2>
+          <p>The report documents recorded packing verification and evidence. It does not independently establish parcel contents after dispatch, carrier handling, successful delivery or legal authenticity of photographs. Application access controls and checksums do not prevent privileged database or filesystem administrators from altering stored records.</p>
+        </div>
+      </div>
+    </t>
+  </template>
+</odoo>
