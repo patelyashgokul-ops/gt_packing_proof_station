@@ -1,0 +1,12 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_station,station,model_gt_packing_station,group_operator,1,0,0,0
+manage_station,station,model_gt_packing_station,group_manager,1,1,1,0
+access_policy,policy,model_gt_packing_policy,group_operator,1,0,0,0
+manage_policy,policy,model_gt_packing_policy,group_manager,1,1,1,0
+access_session,session,model_gt_packing_session,group_operator,1,0,0,0
+access_parcel,parcel,model_gt_packing_parcel,group_operator,1,0,0,0
+access_line,line,model_gt_packing_line,group_operator,1,0,0,0
+access_allocation,allocation,model_gt_packing_allocation,group_operator,1,0,0,0
+access_scan,scan,model_gt_packing_scan,group_operator,1,0,0,0
+access_evidence,evidence,model_gt_packing_evidence,group_operator,1,0,0,0
+access_exception,exception,model_gt_packing_exception,group_operator,1,0,0,0
