@@ -18,6 +18,33 @@ class TestWeightCalculation(ProofCase):
         snapshot = self.session._product_weight(self.products[0], dozen)
         self.assertEqual(snapshot['quantity_factor'], 12)
 
+    def test_actual_uom_and_fractional_allocations(self):
+        import uuid
+        self.policy.allow_quantity_entry = True
+        unit = self.env.ref('uom.product_uom_unit')
+        kg = self.env.ref('uom.product_uom_kgm')
+        dozen = self.env['uom.uom'].create({'name': 'P3 shipment dozen', 'relative_uom_id': unit.id, 'relative_factor': 12})
+        for product_unit, shipment_unit, shipment_qty, scanned_qty, expected_product in (
+                (unit, dozen, 1, 12, 6), (kg, kg, 1.5, 1.5, .75)):
+            product = self.env['product.product'].create({'name': 'P3 measured product', 'barcode': uuid.uuid4().hex,
+                'uom_id': product_unit.id, 'weight': .5})
+            picking = self.picking.copy({'move_ids': []})
+            move = self.env['stock.move'].create({'product_id': product.id, 'product_uom_qty': shipment_qty,
+                'uom_id': shipment_unit.id, 'picking_id': picking.id, 'location_id': picking.location_id.id,
+                'location_dest_id': picking.location_dest_id.id})
+            picking.action_confirm()
+            move.quantity = shipment_qty
+            data = self.service.start_packing(picking.id, self.station.id)
+            session = self.service.browse(data['id'])
+            session.parcel_action('create', reference='Normalized quantity parcel')
+            parcel = session.parcel_ids
+            result = session.process_barcode(parcel.id, product.barcode, str(uuid.uuid4()), quantity=scanned_qty)
+            self.assertTrue(result['accepted'])
+            self.assertTrue(session.review_items()['ok'])
+            session.record_weight(parcel.id, expected_product + .2)
+            self.assertEqual(parcel.current_weight_id.product_weight_kg, expected_product)
+            self.assertEqual(parcel.current_weight_id.outcome, 'passed')
+
     def test_T05_grams(self):
         self.measure(2200, 'g')
         self.assertEqual(self.box.current_weight_id.actual_weight_kg, 2.2)
