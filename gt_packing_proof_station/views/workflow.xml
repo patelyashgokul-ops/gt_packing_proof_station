@@ -11,4 +11,8 @@
     <field name="arch" type="xml"><xpath expr="//field[@name='require_item_verification']" position="after"><field name="allow_quantity_entry"/><field name="allow_manual_verification"/></xpath>
       <xpath expr="//div[@role='alert']" position="replace"><div class="alert alert-info" role="alert">Item verification is available in Packing Station. Weight, photos and delivery completion enforcement belong to later phases.</div></xpath></field>
   </record>
+  <record id="picking_workflow_progress" model="ir.ui.view">
+    <field name="name">stock.picking.packing.progress</field><field name="model">stock.picking</field><field name="inherit_id" ref="stock.view_picking_form"/>
+    <field name="arch" type="xml"><xpath expr="//sheet/notebook" position="before"><group string="Packing Proof" groups="gt_packing_proof_station.group_operator"><field name="packing_status_summary" readonly="1"/><field name="current_packing_session_id" readonly="1"/></group></xpath></field>
+  </record>
 </odoo>

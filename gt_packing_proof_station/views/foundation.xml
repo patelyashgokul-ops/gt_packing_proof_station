@@ -49,7 +49,7 @@
     <field name="res_model">gt.packing.station</field>
     <field name="view_mode">list,form</field>
     <field name="help" type="html">
-      <p>Phase 1 foundation. Controlled operational workflows will be provided in later phases.</p>
+      <p>Secured Packing Proof records. Use Packing Station for supported operational actions.</p>
     </field>
   </record>
   <record id="policy_list" model="ir.ui.view">
@@ -111,7 +111,7 @@
     <field name="res_model">gt.packing.policy</field>
     <field name="view_mode">list,form</field>
     <field name="help" type="html">
-      <p>Phase 1 foundation. Controlled operational workflows will be provided in later phases.</p>
+      <p>Secured Packing Proof records. Use Packing Station for supported operational actions.</p>
     </field>
   </record>
   <record id="session_list" model="ir.ui.view">
@@ -172,7 +172,7 @@
     <field name="res_model">gt.packing.session</field>
     <field name="view_mode">list,form</field>
     <field name="help" type="html">
-      <p>Phase 1 foundation. Controlled operational workflows will be provided in later phases.</p>
+      <p>Secured Packing Proof records. Use Packing Station for supported operational actions.</p>
     </field>
   </record>
   <record id="parcel_list" model="ir.ui.view">
@@ -226,7 +226,7 @@
     <field name="res_model">gt.packing.parcel</field>
     <field name="view_mode">list,form</field>
     <field name="help" type="html">
-      <p>Phase 1 foundation. Controlled operational workflows will be provided in later phases.</p>
+      <p>Secured Packing Proof records. Use Packing Station for supported operational actions.</p>
     </field>
   </record>
   <record id="line_list" model="ir.ui.view">
@@ -280,7 +280,7 @@
     <field name="res_model">gt.packing.line</field>
     <field name="view_mode">list,form</field>
     <field name="help" type="html">
-      <p>Phase 1 foundation. Controlled operational workflows will be provided in later phases.</p>
+      <p>Secured Packing Proof records. Use Packing Station for supported operational actions.</p>
     </field>
   </record>
   <record id="allocation_list" model="ir.ui.view">
@@ -329,7 +329,7 @@
     <field name="res_model">gt.packing.allocation</field>
     <field name="view_mode">list,form</field>
     <field name="help" type="html">
-      <p>Phase 1 foundation. Controlled operational workflows will be provided in later phases.</p>
+      <p>Secured Packing Proof records. Use Packing Station for supported operational actions.</p>
     </field>
   </record>
   <record id="scan_list" model="ir.ui.view">
@@ -383,7 +383,7 @@
     <field name="res_model">gt.packing.scan</field>
     <field name="view_mode">list,form</field>
     <field name="help" type="html">
-      <p>Phase 1 foundation. Controlled operational workflows will be provided in later phases.</p>
+      <p>Secured Packing Proof records. Use Packing Station for supported operational actions.</p>
     </field>
   </record>
   <record id="evidence_list" model="ir.ui.view">
@@ -439,7 +439,7 @@
     <field name="res_model">gt.packing.evidence</field>
     <field name="view_mode">list,form</field>
     <field name="help" type="html">
-      <p>Phase 1 foundation. Controlled operational workflows will be provided in later phases.</p>
+      <p>Secured Packing Proof records. Use Packing Station for supported operational actions.</p>
     </field>
   </record>
   <record id="exception_list" model="ir.ui.view">
@@ -493,7 +493,7 @@
     <field name="res_model">gt.packing.exception</field>
     <field name="view_mode">list,form</field>
     <field name="help" type="html">
-      <p>Phase 1 foundation. Controlled operational workflows will be provided in later phases.</p>
+      <p>Secured Packing Proof records. Use Packing Station for supported operational actions.</p>
     </field>
   </record>
   <menuitem id="menu_root" name="Packing Proof" groups="gt_packing_proof_station.group_operator"/>

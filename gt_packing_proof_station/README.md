@@ -2,7 +2,13 @@
 
 Golok Technology | gt_packing_proof_station | Odoo 20 Community | USD 129 | OPL-1
 
-Shipment-linked verification and evidence foundation for preventing warehouse packing errors. Phase 1 provides configuration, secured data models and audit inspection. It does not block stock completion or provide a working barcode/camera/approval station.
+Phase 2 adds a server-authoritative barcode packing station, multiple logical parcels, assigned lot/serial verification, item review and compensating corrections. Weight, photos, exception approval and stock completion enforcement remain future work.
+
+Current workflow, architecture, security, limitations and commands: [Phase 2 development documentation](docs/PHASE2.md).
+Actual validation status and phase decision: [.test/PHASE2_REPORT.md](.test/PHASE2_REPORT.md).
+Requirements T01–T55: [.test/PHASE2_TRACEABILITY.md](.test/PHASE2_TRACEABILITY.md).
+
+The sections below preserve the historical Phase 1 foundation contract. Their statements that operational scanning is unavailable and production has no elevated audit writes describe Phase 1; the current Phase 2 contract is in the linked development documentation.
 
 ## Verified dependencies and APIs
 
