@@ -437,13 +437,15 @@ class Session(models.Model):
             self._exception('missing_quantity', '\n'.join(problems), persistent=True)
             return {'ok': False, 'message': '\n'.join(problems)}
         for exception in self.exception_ids.filtered(lambda e: e.state == 'open'):
+            if exception.exception_type in ('weight_mismatch', 'missing_product_weight', 'missing_photo'):
+                continue
             if exception.exception_type not in ('missing_quantity',):
                 return {'ok': False, 'message': exception.description}
             update(exception, {'state': 'resolved', 'resolution_reason': _('All item quantities and identities now match.'),
                                'reviewed_by': self.env.uid, 'reviewed_at': fields.Datetime.now()})
         update(self, {'state': 'review', 'item_reviewed_at': fields.Datetime.now(), 'item_reviewed_by': self.env.uid})
         self._audit('item_review')
-        return {'ok': True, 'message': _('Items reviewed. Weight and evidence checks remain for Phase 3.')}
+        return {'ok': True, 'message': _('Items reviewed. Review parcel weight and photographic evidence.')}
 
     def resume_packing(self):
         self._lock()
