@@ -99,6 +99,7 @@ export class PackingStation extends Component {
     async parcel(action) {
         await this.run(async () => {
             this.setSession(await this.call("parcel_action", [action, Number(this.state.parcel) || false, this.state.parcelName]));
+            if (action === "create") { this.state.parcel = String(this.state.session.parcels.at(-1).id); }
             this.state.parcelName = "";
         });
         this.focus();

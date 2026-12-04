@@ -203,6 +203,8 @@ class Session(models.Model):
         else:
             parcel = self._parcel(parcel_id)
             if action == 'rename':
+                if parcel.evidence_ids:
+                    raise ValidationError(_('A parcel with evidence cannot be renamed.'))
                 if self.parcel_ids.filtered(lambda p: p != parcel and p.parcel_reference == reference):
                     raise ValidationError(_('Parcel reference already exists.'))
                 update(parcel, {'name': reference, 'parcel_reference': reference})

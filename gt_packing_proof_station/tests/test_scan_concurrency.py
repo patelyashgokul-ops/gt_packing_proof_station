@@ -1,0 +1,107 @@
+"""Real races with committed, independent fixtures in the disposable test database."""
+import threading
+import uuid
+
+from psycopg2.errors import SerializationFailure, DeadlockDetected
+from odoo import api, SUPERUSER_ID
+from odoo.tests import TransactionCase, tagged
+
+
+def committed_fixture(registry, serial=False, quantity=1, label='Race'):
+    with registry.cursor() as cr:
+        env = api.Environment(cr, SUPERUSER_ID, {})
+        token = uuid.uuid4().hex
+        warehouse = env['stock.warehouse'].search([('company_id', '=', env.company.id)], limit=1)
+        groups = [env.ref('gt_packing_proof_station.group_manager').id, env.ref('stock.group_stock_user').id]
+        users = env['res.users'].with_context(no_reset_password=True).create([
+            {'name': label + ' operator ' + str(i), 'login': 'p2_' + token + str(i),
+             'password': 'packing-test-only', 'company_id': env.company.id,
+             'company_ids': [(6, 0, env.company.ids)], 'group_ids': [(6, 0, groups)]} for i in range(2)])
+        station = env['gt.packing.station'].create({'name': label, 'code': token,
+            'warehouse_id': warehouse.id, 'authorized_user_ids': [(6, 0, users.ids)],
+            'operation_type_ids': [(6, 0, warehouse.out_type_id.ids)]})
+        product = env['product.product'].create({'name': label + ' item', 'barcode': token,
+                                               'tracking': 'serial' if serial else False})
+        picking = env['stock.picking'].create({'picking_type_id': warehouse.out_type_id.id,
+            'location_id': warehouse.lot_stock_id.id, 'location_dest_id': env.ref('stock.stock_location_customers').id})
+        move = env['stock.move'].create({'product_id': product.id, 'product_uom_qty': quantity,
+            'uom_id': product.uom_id.id, 'picking_id': picking.id, 'location_id': picking.location_id.id,
+            'location_dest_id': picking.location_dest_id.id})
+        picking.action_confirm()
+        lot_name = ''
+        if serial:
+            lot = env['stock.lot'].create({'name': token, 'product_id': product.id, 'company_id': env.company.id})
+            lot_name = lot.name
+            env['stock.move.line'].create({'move_id': move.id, 'picking_id': picking.id,
+                'product_id': product.id, 'uom_id': product.uom_id.id, 'quantity': 1, 'lot_id': lot.id,
+                'location_id': picking.location_id.id, 'location_dest_id': picking.location_dest_id.id})
+        else:
+            move.quantity = quantity
+        service = env['gt.packing.session'].with_user(users[0])
+        session = service.browse(service.start_packing(picking.id, station.id)['id'])
+        session.parcel_action('create', reference='Race parcel')
+        result = {'users': users.ids, 'session': session.id, 'parcel': session.parcel_ids.id,
+                  'barcode': token, 'lot': lot_name, 'picking': picking.id, 'station': station.id}
+        env.flush_all()
+        cr.commit()  # Fixture only; never called by a business method.
+        return result
+
+
+def run_race(registry, kind):
+    fixture = committed_fixture(registry, serial=kind == 'serial')
+    gate = threading.Barrier(2)
+    results, errors = [], []
+    key = str(uuid.uuid4())
+
+    def worker(index):
+        try:
+            gate.wait(timeout=20)
+            for attempt in range(5):
+                try:
+                    with registry.cursor() as cr:
+                        uid = fixture['users'][0 if kind == 'duplicate' else index]
+                        env = api.Environment(cr, uid, {})
+                        session = env['gt.packing.session'].browse(fixture['session'])
+                        request = key if kind == 'duplicate' else str(uuid.uuid4())
+                        result = session.process_barcode(fixture['parcel'], fixture['barcode'], request,
+                                                         lot_code=fixture['lot'])
+                        env.flush_all()
+                        cr.commit()
+                        results.append(result)
+                    break
+                except (SerializationFailure, DeadlockDetected):
+                    if attempt == 4:
+                        raise
+        except Exception as exc:
+            errors.append(repr(exc))
+
+    workers = [threading.Thread(target=worker, args=(index,), daemon=True) for index in range(2)]
+    for worker in workers:
+        worker.start()
+    for worker in workers:
+        worker.join(timeout=45)
+    assert not any(w.is_alive() for w in workers), 'Race timed out'
+    assert not errors, errors
+    assert len(results) == 2, results
+    with registry.cursor() as cr:
+        env = api.Environment(cr, SUPERUSER_ID, {})
+        session = env['gt.packing.session'].browse(fixture['session'])
+        assert session.line_ids.verified_qty == 1, session.line_ids.verified_qty
+        events = env['gt.packing.scan'].search([('session_id', '=', session.id)])
+        if kind == 'duplicate':
+            assert len(events) == 1 and results[0] == results[1], results
+        else:
+            assert sorted(r['accepted'] for r in results) == [False, True], results
+    return {'kind': kind, 'results': results, 'verified': 1}
+
+
+@tagged('post_install', '-at_install')
+class TestScanConcurrency(TransactionCase):
+    def test_T36_last_unit(self):
+        run_race(self.registry, 'last_unit')
+
+    def test_T37_same_serial(self):
+        run_race(self.registry, 'serial')
+
+    def test_T38_duplicate(self):
+        run_race(self.registry, 'duplicate')

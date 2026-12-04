@@ -21,7 +21,7 @@
       </div>
     </section>
     <div t-if="state.message" t-att-class="'alert ' + (state.success ? 'alert-success' : 'alert-danger')" role="status" aria-live="polite"><strong><t t-if="state.success">Success: </t><t t-else="">Attention: </t></strong><span class="o_pps_message" t-esc="state.message"/></div>
-    <t t-if="state.session" t-set="s" t-value="state.session">
+    <t t-if="state.session"><t t-set="s" t-value="state.session"/>
       <section class="o_pps_card mb-3">
         <div class="d-flex justify-content-between flex-wrap gap-2"><div><h2 t-esc="s.delivery"/><p><t t-esc="s.customer"/> · <t t-esc="s.station"/> · <t t-esc="s.operator"/></p></div>
           <div><span class="badge text-bg-primary fs-6" t-esc="s.state"/><p class="text-muted mt-2" t-esc="s.name"/></div></div>
@@ -50,10 +50,11 @@
               <p class="text-muted mt-2 mb-0" t-if="s.state !== 'packing'">Resume Packing to enable item changes.</p>
               <p class="mt-2 mb-0" t-if="state.pending">Request outcome is uncertain. Retry uses the same UUID and payload. Delivery selection is locked until acknowledged.</p>
             </form>
-            <div t-if="s.allow_manual &amp;&amp; s.can_supervise" class="mt-3 border-top pt-3">
-              <label for="pps_manual">Manual verification (reason required)</label><select id="pps_manual" class="form-select" t-model="state.manualProduct"><option value="">Select required product</option>
+            <div t-if="s.can_supervise" class="mt-3 border-top pt-3">
+              <label for="pps_manual">Explicit product resolution / manual verification</label><select id="pps_manual" class="form-select" t-model="state.manualProduct"><option value="">Select required product</option>
                 <option t-foreach="s.lines" t-as="line" t-key="line.id" t-att-value="line.product_id"><t t-esc="line.product"/></option></select>
-              <button class="btn btn-outline-warning mt-2" t-att-disabled="locked || !state.manualProduct || !state.reason || !state.parcel || s.changed || s.state !== 'packing'" t-on-click="() => this.scan(true)">Verify manually</button>
+              <button t-if="s.allow_manual" class="btn btn-outline-warning mt-2" t-att-disabled="locked || !state.manualProduct || !state.reason || !state.parcel || s.changed || s.state !== 'packing'" t-on-click="() => this.scan(true)">Verify manually</button>
+              <button class="btn btn-outline-primary mt-2 ms-2" t-att-disabled="locked || !state.manualProduct || !state.barcode || !state.parcel || s.changed || s.state !== 'packing'" t-on-click="() => this.scan()">Resolve ambiguous barcode</button>
             </div>
           </section>
           <section class="o_pps_card mb-3"><h2>Product verification</h2><div class="table-responsive"><table class="table align-middle">
