@@ -7,6 +7,41 @@ from .completion_common import CompletionCase
 
 @tagged('post_install', '-at_install', 'phase4')
 class TestEvidenceReport(CompletionCase, HttpCase):
+    def test_approved_unknown_product_weight_is_not_reported_as_zero(self):
+        import fitz
+        import uuid
+        self.products[0].weight = 0
+        self.policy.revise_requirements({'require_weight_check': True,
+            'allow_missing_weight_exception_approval': True}, 'Require a specific approval for unavailable product weights')
+        self.session.with_user(self.manager).cancel_session('Preserve original configuration before unknown-weight revision')
+        self.session = self.service.browse(self.service.start_packing(self.picking.id, self.station.id)['id'])
+        self.session.parcel_action('create', reference='Unknown expected weight')
+        self.box = self.session.parcel_ids
+        for index in range(2):
+            self.session.process_barcode(self.box.id, self.products[0].barcode, str(uuid.uuid4()))
+        self.session.review_items()
+        self.session.record_weight(self.box.id, .5)
+        exception = self.session.exception_ids.filtered(lambda e: e.exception_type == 'missing_product_weight' and e.state == 'open')
+        self.session.with_user(self.manager).exception_action(exception.id, 'approve',
+            'Product weight unavailable; independently reviewed contents and actual measurement', exception.input_fingerprint)
+        self.session.complete_verification()
+        snapshot = self.complete()
+        fingerprint = snapshot.content_fingerprint
+        self.products[0].weight = 9
+        self.assertIn('Unavailable', str(snapshot.weight_summary_html))
+        self.assertIn('Not calculable', str(snapshot.weight_summary_html))
+        self.env['ir.config_parameter'].sudo().set_str('report.url', self.base_url())
+        pdf, kind = self.env['ir.actions.report'].with_context(force_report_rendering=True)._render_qweb_pdf(
+            'gt_packing_proof_station.report_final', snapshot.ids)
+        self.assertEqual(kind, 'pdf')
+        self.assertTrue(pdf.startswith(b'%PDF-'))
+        text = '\n'.join(page.get_text() for page in fitz.open(stream=pdf, filetype='pdf'))
+        self.assertIn('Unavailable', text)
+        self.assertIn('Not calculable', text)
+        self.assertIn('Exception approved.', text)
+        self.assertEqual(snapshot.content_fingerprint, fingerprint)
+        (Path(__file__).resolve().parents[1] / '.test/p4-unknown-weight.pdf').write_bytes(pdf)
+
     def test_T58_real_pdf_long_products_and_serial_list(self):
         import uuid
         import fitz

@@ -556,9 +556,17 @@ class Snapshot(models.Model):
                 p['name'], p['reference'], p['shipped_qty'], p['uom'], p['lot'] or '—', p['parcel'])
                 for p in facts.get('products', [])]
             snapshot.product_summary_html = Markup('<table class="table table-sm"><thead><tr><th>Product</th><th>Reference</th><th>Shipped quantity</th><th>UoM</th><th>Lot / Serial</th><th>Parcel</th></tr></thead><tbody>{}</tbody></table>').format(Markup('').join(rows))
-            rows = [Markup('<tr><td>{}</td><td>{}</td><td>{:.3f}</td><td>{:.3f}</td><td>{:+.3f}</td><td>{:.2f}</td><td>{}</td></tr>').format(
-                p['reference'], p['native_package'] or 'Logical parcel', p['expected_kg'], p['actual_kg'],
-                p['difference_kg'], p['variance_percent'], p['weight_result']) for p in facts.get('parcels', [])]
+            unknown = {p['parcel_id'] for p in facts.get('products', []) if p.get('weight_snapshot', {}).get('missing')}
+            rows = []
+            for parcel in facts.get('parcels', []):
+                measured = parcel.get('has_measurement', parcel['weight_result'] != 'not_required')
+                known = measured and parcel['id'] not in unknown
+                rows.append(Markup('<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>').format(
+                    parcel['reference'], parcel['native_package'] or _('Logical parcel'),
+                    '%.3f' % parcel['expected_kg'] if known else _('Unavailable'),
+                    '%.3f' % parcel['actual_kg'] if measured else _('Unavailable'),
+                    '%+.3f' % parcel['difference_kg'] if known else _('Not calculable'),
+                    '%.2f' % parcel['variance_percent'] if known else _('Not calculable'), parcel['weight_result']))
             snapshot.weight_summary_html = Markup('<table class="table table-sm"><thead><tr><th>Parcel</th><th>Native package</th><th>Expected kg</th><th>Actual kg</th><th>Difference kg</th><th>Variance %</th><th>Recorded result</th></tr></thead><tbody>{}</tbody></table>').format(Markup('').join(rows))
             rows = [Markup('<p><strong>{}</strong> · {}<br/>{}<br/>Approved by {} at {} UTC</p>').format(
                 e['type'], e['parcel'], e['reason'], e['actor'], e['at']) for e in facts.get('exceptions', [])]
