@@ -54,7 +54,7 @@ class Session(models.Model):
         self._authorize()
         self.env.flush_all()
         # Shared lock order for scans, corrections, review, cancellation and revision.
-        self.env.cr.execute('SELECT id FROM stock_picking WHERE id=%s FOR UPDATE', [self.picking_id.id])
+        self.env.cr.execute('UPDATE stock_picking SET packing_lock_version=COALESCE(packing_lock_version,0)+1 WHERE id=%s', [self.picking_id.id])
         self.env.cr.execute('SELECT id FROM stock_move WHERE picking_id=%s ORDER BY id FOR UPDATE', [self.picking_id.id])
         self.env.cr.execute('SELECT id FROM stock_move_line WHERE picking_id=%s ORDER BY id FOR UPDATE', [self.picking_id.id])
         # A write also forces conflicting REPEATABLE READ transactions to retry.
@@ -136,7 +136,7 @@ class Session(models.Model):
                 or picking.picking_type_id.code != 'outgoing' or picking.state in ('done', 'cancel')):
             raise ValidationError(_('Ineligible outgoing delivery for this station.'))
         self.env.flush_all()
-        self.env.cr.execute('SELECT id FROM stock_picking WHERE id=%s FOR UPDATE', [picking.id])
+        self.env.cr.execute('UPDATE stock_picking SET packing_lock_version=COALESCE(packing_lock_version,0)+1 WHERE id=%s', [picking.id])
         self.env.invalidate_all()
         # Elevate only to detect a hidden duplicate; never return its data.
         current = self.sudo().search([('picking_id', '=', picking.id), ('state', 'not in', ['cancelled', 'superseded'])], limit=1)
@@ -491,8 +491,10 @@ class Session(models.Model):
                            'barcode': l.product_id.barcode or '', 'required': l.expected_qty, 'verified': l.verified_qty,
                            'remaining': l.product_uom_id.round(l.expected_qty - l.verified_qty), 'uom': l.product_uom_id.name,
                            'lot': l.lot_id.name or '', 'tracking': l.tracking_snapshot,
-                           'status': 'Verified' if not l.product_uom_id.compare(l.expected_qty, l.verified_qty)
-                           else ('Partially Verified' if l.verified_qty else 'Pending')} for l in lines],
+                           'status': 'verified' if not l.product_uom_id.compare(l.expected_qty, l.verified_qty)
+                           else ('partial' if l.verified_qty else 'pending'),
+                           'status_label': _('Verified') if not l.product_uom_id.compare(l.expected_qty, l.verified_qty)
+                           else (_('Partially Verified') if l.verified_qty else _('Pending'))} for l in lines],
                 'parcels': [{'id': p.id, 'name': p.parcel_reference, 'contents': [
                     {'product': a.packing_line_id.product_id.display_name, 'quantity': a.quantity,
                      'lot': a.packing_line_id.lot_id.name or '', 'uom': a.packing_line_id.product_uom_id.name}
@@ -533,6 +535,7 @@ class ExceptionRecord(models.Model):
 
 class Picking(models.Model):
     _inherit = 'stock.picking'
+    packing_lock_version = fields.Integer(default=0, copy=False, groups='gt_packing_proof_station.group_operator')
 
     def _packing_info(self):
         super()._packing_info()

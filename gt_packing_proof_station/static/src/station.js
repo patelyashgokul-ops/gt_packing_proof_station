@@ -63,6 +63,12 @@ export class PackingStation extends Component {
         this.focus();
     }
     focus() { this.input.el?.focus(); }
+    onScanKeydown(event) {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            if (!event.repeat) { this.scan(); }
+        }
+    }
     async scan(manual = false) {
         if (this.state.busy || !this.state.parcel || !this.state.session) { return; }
         // Keep the complete original payload after uncertain RPC failure. No new UUID until acknowledged.

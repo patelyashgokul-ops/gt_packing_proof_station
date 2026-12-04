@@ -5,6 +5,7 @@ import uuid
 from psycopg2.errors import SerializationFailure, DeadlockDetected
 from odoo import api, SUPERUSER_ID
 from odoo.tests import TransactionCase, tagged
+from odoo.exceptions import ValidationError
 
 
 def committed_fixture(registry, serial=False, quantity=1, label='Race'):
@@ -95,6 +96,83 @@ def run_race(registry, kind):
     return {'kind': kind, 'results': results, 'verified': 1}
 
 
+def run_mutation_race(registry, kind):
+    fixture = committed_fixture(registry)
+    with registry.cursor() as cr:
+        env = api.Environment(cr, fixture['users'][0], {})
+        session = env['gt.packing.session'].browse(fixture['session'])
+        event_id = False
+        if kind == 'correction':
+            event_id = session.process_barcode(fixture['parcel'], fixture['barcode'], str(uuid.uuid4()))['event_ids'][0]
+        if kind == 'creation':
+            session.cancel_session('Test concurrent new revision')
+        if kind == 'supersede':
+            session.picking_id.move_ids.product_uom_qty = 2
+        env.flush_all()
+        cr.commit()
+    gate = threading.Barrier(2)
+    results, errors = [], []
+
+    def worker(index):
+        try:
+            gate.wait(timeout=20)
+            for attempt in range(5):
+                try:
+                    with registry.cursor() as cr:
+                        env = api.Environment(cr, fixture['users'][index], {})
+                        session = env['gt.packing.session'].browse(fixture['session'])
+                        try:
+                            if kind == 'parcel':
+                                result = session.parcel_action('create', reference='Shared parcel')
+                            elif kind == 'correction':
+                                result = session.correct_scan(event_id, 'Concurrent reversal')
+                            elif kind == 'creation':
+                                result = session.start_packing(fixture['picking'], fixture['station'])
+                            elif index == 0:
+                                result = session.process_barcode(fixture['parcel'], fixture['barcode'], str(uuid.uuid4()))
+                            elif kind == 'cancel':
+                                result = session.cancel_session('Cancellation race')
+                            else:
+                                result = session.supersede_session('Stock changed')
+                        except ValidationError as exc:
+                            cr.rollback()
+                            results.append({'error': str(exc)})
+                            break
+                        env.flush_all()
+                        cr.commit()
+                        results.append(result)
+                    break
+                except (SerializationFailure, DeadlockDetected):
+                    if attempt == 4:
+                        raise
+        except Exception as exc:
+            errors.append(repr(exc))
+
+    workers = [threading.Thread(target=worker, args=(i,), daemon=True) for i in range(2)]
+    for worker in workers:
+        worker.start()
+    for worker in workers:
+        worker.join(timeout=45)
+    assert not errors and len(results) == 2, (errors, results)
+    with registry.cursor() as cr:
+        env = api.Environment(cr, SUPERUSER_ID, {})
+        session = env['gt.packing.session'].browse(fixture['session'])
+        if kind == 'parcel':
+            assert len(session.parcel_ids.filtered(lambda p: p.parcel_reference == 'Shared parcel')) == 1
+        elif kind == 'correction':
+            assert session.line_ids.verified_qty == 0
+            assert env['gt.packing.scan'].search_count([('reversed_event_id', '=', event_id)]) == 1
+        elif kind == 'cancel':
+            assert session.state == 'cancelled' and session.line_ids.verified_qty <= 1
+        elif kind == 'supersede':
+            assert session.state == 'superseded' and session.line_ids.verified_qty == 0
+            current = env['gt.packing.session'].search([('previous_session_id', '=', session.id)])
+            assert len(current) == 1 and current.line_ids.verified_qty == 0
+        else:
+            assert results[0]['id'] == results[1]['id']
+    return results
+
+
 @tagged('post_install', '-at_install')
 class TestScanConcurrency(TransactionCase):
     def test_T36_last_unit(self):
@@ -105,3 +183,18 @@ class TestScanConcurrency(TransactionCase):
 
     def test_T38_duplicate(self):
         run_race(self.registry, 'duplicate')
+
+    def test_concurrent_parcel_reference(self):
+        run_mutation_race(self.registry, 'parcel')
+
+    def test_concurrent_correction(self):
+        run_mutation_race(self.registry, 'correction')
+
+    def test_cancel_during_scan(self):
+        run_mutation_race(self.registry, 'cancel')
+
+    def test_supersede_during_scan(self):
+        run_mutation_race(self.registry, 'supersede')
+
+    def test_concurrent_session_resume(self):
+        run_mutation_race(self.registry, 'creation')

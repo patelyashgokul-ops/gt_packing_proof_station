@@ -5,3 +5,4 @@ from . import test_session_workflow, test_barcode_scanning, test_parcel_allocati
 from . import test_tracking_verification, test_scan_corrections, test_packing_security
 from . import test_scan_concurrency
 from . import test_business_demo
+from . import test_station_ui

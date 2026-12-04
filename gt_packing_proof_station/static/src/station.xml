@@ -27,8 +27,8 @@
           <div><span class="badge text-bg-primary fs-6" t-esc="s.state"/><p class="text-muted mt-2" t-esc="s.name"/></div></div>
         <div class="o_pps_metrics">
           <div><strong t-esc="s.lines.length"/><span>Required lines</span></div>
-          <div><strong t-esc="s.lines.filter(l => l.status === 'Verified').length"/><span>Fully verified</span></div>
-          <div><strong t-esc="s.lines.filter(l => l.status !== 'Verified').length"/><span>Pending lines</span></div>
+          <div><strong t-esc="s.lines.filter(l => l.status === 'verified').length"/><span>Fully verified</span></div>
+          <div><strong t-esc="s.lines.filter(l => l.status !== 'verified').length"/><span>Pending lines</span></div>
           <div><strong t-esc="s.parcels.length"/><span>Parcels</span></div>
           <div><strong t-esc="s.rejected_count"/><span>Rejected attempts</span></div>
           <div><strong><t t-if="s.reviewed">Passed</t><t t-else="">Pending</t></strong><span>Item review</span></div>
@@ -41,7 +41,7 @@
             <h2>Scan items</h2><p class="text-muted">Select a parcel. For tracked products, enter the product barcode and assigned lot or serial.</p>
             <form t-on-submit.prevent="() => this.scan()">
               <label for="pps_barcode">Product barcode</label>
-              <input t-ref="barcode" id="pps_barcode" class="form-control form-control-lg o_pps_barcode" autocomplete="off" t-model="state.barcode" t-att-disabled="locked || s.state !== 'packing' || s.changed || !state.parcel"/>
+              <input t-ref="barcode" id="pps_barcode" class="form-control form-control-lg o_pps_barcode" autocomplete="off" t-on-keydown="onScanKeydown" t-model="state.barcode" t-att-disabled="locked || s.state !== 'packing' || s.changed || !state.parcel"/>
               <div class="d-flex gap-2 my-3"><div class="flex-grow-1"><label for="pps_lot">Assigned lot / serial</label><input id="pps_lot" class="form-control" t-model="state.lot" t-att-disabled="locked"/></div>
                 <div t-if="s.allow_quantity"><label for="pps_qty">Quantity (product UoM)</label><input id="pps_qty" class="form-control" type="number" step="any" t-model="state.quantity" t-att-disabled="locked"/></div></div>
               <button class="btn btn-primary btn-lg" t-att-disabled="locked || !state.barcode || !state.parcel || s.state !== 'packing' || s.changed"><t t-if="state.busy">Processing…</t><t t-else="">Verify scan ↵</t></button>
@@ -61,7 +61,7 @@
             <thead><tr><th>Product</th><th>Barcode</th><th>Required</th><th>Verified</th><th>Remaining</th><th>UoM</th><th>Lot / serial</th><th>Status</th></tr></thead>
             <tbody><tr t-foreach="s.lines" t-as="line" t-key="line.id"><td><img t-att-src="'/web/image/product.product/' + line.product_id + '/image_128'" alt="Product" width="36" height="36" loading="lazy" class="me-2 rounded"/><t t-esc="line.product"/></td>
               <td t-esc="line.barcode"/><td t-esc="line.required"/><td t-esc="line.verified"/><td><strong t-esc="line.remaining"/></td><td t-esc="line.uom"/><td t-esc="line.lot"/>
-              <td><span t-att-class="'badge ' + (s.changed ? 'text-bg-warning' : line.status === 'Verified' ? 'text-bg-success' : 'text-bg-light')"><t t-if="s.changed">Review Required</t><t t-else="" t-esc="line.status"/></span></td></tr></tbody>
+              <td><span t-att-class="'badge ' + (s.changed ? 'text-bg-warning' : line.status === 'verified' ? 'text-bg-success' : 'text-bg-light')"><t t-if="s.changed">Review Required</t><t t-else="" t-esc="line.status_label"/></span></td></tr></tbody>
           </table></div></section>
         </div>
         <aside class="o_pps_card mb-3"><h2>Parcel workspace</h2>
