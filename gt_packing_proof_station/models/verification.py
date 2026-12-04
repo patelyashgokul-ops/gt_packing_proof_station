@@ -189,6 +189,14 @@ class Session(models.Model):
     verified_by = fields.Many2one('res.users', ondelete='restrict')
     final_fingerprint = fields.Char()
 
+    def parcel_action(self, action, parcel_id=False, reference=''):
+        result = super().parcel_action(action, parcel_id, reference)
+        if action == 'create':
+            for parcel in self.parcel_ids.filtered(lambda p: not p.tare_initialized):
+                self._initialize_tare(parcel)
+            return self.station_state()
+        return result
+
     def _requirements(self):
         values = super()._requirements()
         for value in values:
