@@ -19,7 +19,10 @@ class TestAttachmentSecurity(ProofCase, HttpCase):
                        '/web/image/ir.attachment/%s/raw?access_token=guessed'):
             url = suffix % self.attachment.id
             self.authenticate(self.operator.login, self.operator.login)
-            self.assertEqual(self.url_open(url).status_code, 200)
+            authorized = self.url_open(url)
+            self.assertEqual(authorized.status_code, 200)
+            self.assertEqual(authorized.content, raw)
+            self.assertEqual(authorized.headers.get('Cache-Control'), 'private, no-store')
             self.authenticate(self.stranger.login, self.stranger.login)
             response = self.url_open(url)
             self.assertNotEqual(response.content, raw)
