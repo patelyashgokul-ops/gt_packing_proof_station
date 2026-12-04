@@ -245,7 +245,9 @@ class Parcel(models.Model):
     def _package_integrity(self):
         for parcel in self:
             package = parcel.native_package_id
-            if package and (package.company_id != parcel.company_id or package not in parcel.session_id.picking_id.move_line_ids.result_package_id):
+            if package and ((package.company_id and package.company_id != parcel.company_id)
+                    or any(c != parcel.company_id for c in package.sudo().contained_quant_ids.company_id)
+                    or package not in parcel.session_id.picking_id.move_line_ids.result_package_id):
                 raise ValidationError(_('Native package must belong to this delivery and company.'))
 
     @api.constrains('packaging_weight_kg','expected_product_weight_kg','expected_total_weight_kg','actual_weight_kg')

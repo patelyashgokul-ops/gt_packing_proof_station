@@ -244,7 +244,9 @@ class Session(models.Model):
         parcel = self._parcel(parcel_id)
         package = self.env['stock.package'].browse(package_id).exists()
         package.check_access('read')
-        if package and (package.company_id != self.company_id or package not in self.picking_id.move_line_ids.result_package_id
+        if package and ((package.company_id and package.company_id != self.company_id)
+                or any(c != self.company_id for c in package.sudo().contained_quant_ids.company_id)
+                or package not in self.picking_id.move_line_ids.result_package_id
                 or any(p.native_package_id == package for p in self.parcel_ids - parcel)):
             raise ValidationError(_('Native package must be unique to this parcel and belong to this delivery and company.'))
         update(parcel, {'native_package_id': package.id})
@@ -413,6 +415,7 @@ class Session(models.Model):
         if len(expected) != len(self.line_ids):
             raise ValidationError(_('Delivery %s: intended shipment changed. Create a new packing revision.', picking.name))
         packages = set()
+        self.parcel_ids._package_integrity()
         for line in self.line_ids:
             actual = expected.get((line.stock_move_id.id, line.stock_detail_snapshot_id))
             if (not actual or actual['product_id'] != line.product_id.id or actual['lot_id'] != line.lot_id.id
