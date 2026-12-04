@@ -48,6 +48,8 @@ class TestExceptionWorkflow(ProofCase):
         issue = self.session.exception_ids.filtered(lambda e: e.exception_type == 'delivery_changed' and e.state == 'open')
         self.assertTrue(issue.input_fingerprint)
         self.assertNotEqual(issue.facts['snapshot'], issue.facts['current_delivery'])
+        self.assertEqual(issue.facts['expected_delivery'], self.session.delivery_snapshot)
+        self.assertNotEqual(issue.facts['expected_delivery'], issue.facts['actual_delivery'])
         original = issue.id
         self.session.evaluate_readiness()
         self.assertEqual(self.session.exception_ids.filtered(lambda e: e.exception_type == 'delivery_changed' and e.state == 'open').id, original)

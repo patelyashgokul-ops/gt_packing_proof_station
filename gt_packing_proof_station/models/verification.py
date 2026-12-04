@@ -232,8 +232,9 @@ class Session(models.Model):
         return values
 
     def _integrity_facts(self, code):
-        return {'type': code, 'revision': self.revision, 'snapshot': self.snapshot_fingerprint,
-            'current_delivery': fingerprint(self._delivery_facts()),
+        delivery = self._delivery_facts()
+        facts = {'type': code, 'revision': self.revision, 'snapshot': self.snapshot_fingerprint,
+            'current_delivery': fingerprint(delivery),
             'parcels': self.parcel_ids.sorted('id').ids,
             'requirements': [{'line': line.id, 'product': line.product_id.id, 'lot': line.lot_id.id,
                 'expected': line.expected_qty, 'actual': line.verified_qty, 'uom': line.product_uom_id.id,
@@ -241,6 +242,9 @@ class Session(models.Model):
                     a.source_scan_id.product_id.id, a.source_scan_id.lot_id.id)
                     for a in line.allocation_ids.sorted('id') if a.quantity > 0]}
                 for line in self.line_ids.sorted('id')]}
+        if code == 'delivery_changed':
+            facts.update(expected_delivery=self.delivery_snapshot, actual_delivery=delivery)
+        return facts
 
     def _exception(self, code, message, parcel=False, persistent=False):
         if not persistent:
