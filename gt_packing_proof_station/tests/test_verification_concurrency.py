@@ -25,12 +25,22 @@ class TestVerificationConcurrency(unittest.TestCase):
             update(session, {'policy_snapshot': {'require_item_verification': True,
                 'require_weight_check': True, 'weight_tolerance_mode': 'percentage', 'weight_tolerance_percent': 5,
                 'allow_weight_exception_approval': True, 'allow_missing_photo_exception_approval': True,
-                'require_open_box_photo': kind in ('upload_verify', 'cancel_upload'), 'prohibit_self_approval': True}})
+                'require_open_box_photo': kind in ('upload_verify', 'cancel_upload'),
+                'require_shipping_label_photo': kind == 'replace_approve', 'prohibit_self_approval': True}})
             session.refresh_product_weights('Set representative fixture product weight')
             session.process_barcode(fixture['parcel'], fixture['barcode'], str(uuid.uuid4()))
             assert session.review_items()['ok']
             session.record_weight(fixture['parcel'], .8 if kind in ('measure_approve', 'duplicate_approval') else 1)
+            fixture['event'] = session.parcel_ids.allocation_ids.source_scan_id.id
+            if kind == 'replace_approve':
+                first_image = io.BytesIO()
+                Image.new('RGB', (8, 8), 'red').save(first_image, format='PNG')
+                session.upload_photo(fixture['parcel'], 'open_box', base64.b64encode(first_image.getvalue()).decode(),
+                                     'sample-original.png', 'image/png')
+                fixture['evidence'] = session.parcel_ids.evidence_ids.id
             exception = session.exception_ids.filtered(lambda e: e.exception_type == 'weight_mismatch' and e.state == 'open')
+            if kind == 'replace_approve':
+                exception = session.exception_ids.filtered(lambda e: e.exception_type == 'missing_photo' and e.state == 'open')
             fixture['exception'] = exception.id
             fixture['fingerprint'] = exception.input_fingerprint
             if kind == 'reopen_verify':
@@ -49,16 +59,22 @@ class TestVerificationConcurrency(unittest.TestCase):
                             env = api.Environment(cr, fixture['users'][1 if kind == 'duplicate_approval' else index], {})
                             session = env['gt.packing.session'].browse(fixture['session'])
                             try:
-                                if kind == 'duplicate_approval' or (kind == 'measure_approve' and index == 1):
+                                if kind == 'duplicate_approval' or (kind in ('measure_approve', 'replace_approve') and index == 1):
                                     result = session.exception_action(fixture['exception'], 'approve',
                                         'Independent manager confirms item contents', fixture['fingerprint'])
+                                elif kind == 'replace_approve':
+                                    result = session.upload_photo(fixture['parcel'], 'open_box', encoded, 'sample-replacement.png',
+                                        'image/png', replace_id=fixture['evidence'], reason='Replace blurred sample photograph')
+                                elif kind == 'correction_verify' and index == 0:
+                                    session.resume_packing()
+                                    result = session.correct_scan(fixture['event'], 'Concurrent allocation correction')
                                 elif kind in ('upload_verify', 'cancel_upload') and index == 0:
                                     result = session.upload_photo(fixture['parcel'], 'open_box', encoded, 'fixture.png', 'image/png')
                                 elif kind == 'cancel_upload':
                                     result = session.cancel_session('Cancel during evidence upload')
                                 elif kind == 'reopen_verify' and index == 0:
                                     result = session.reopen_verification('Reopen concurrent final review')
-                                elif kind in ('upload_verify', 'reopen_verify'):
+                                elif kind in ('upload_verify', 'reopen_verify', 'correction_verify'):
                                     result = session.complete_verification()
                                 else:
                                     result = session.record_weight(fixture['parcel'], .81 + index * .01,
@@ -109,6 +125,16 @@ class TestVerificationConcurrency(unittest.TestCase):
             elif kind == 'reopen_verify':
                 self.assertEqual(session.state, 'review')
                 self.assertFalse(session.final_fingerprint)
+            elif kind == 'replace_approve':
+                self.assertFalse(session.exception_ids.filtered(lambda e: e.exception_type == 'missing_photo' and e.state == 'approved'))
+                self.assertEqual(len(parcel.evidence_ids), 1)
+                self.assertEqual(len(env['gt.packing.evidence'].with_context(active_test=False).search([('parcel_id', '=', parcel.id)])), 2)
+            elif kind == 'correction_verify':
+                if session.state == 'verified':
+                    self.assertTrue(session.with_user(fixture['users'][0]).evaluate_readiness()['ready'])
+                else:
+                    self.assertEqual(session.state, 'packing')
+                    self.assertEqual(session.line_ids.verified_qty, 0)
             self.assertNotEqual(session.picking_id.state, 'done')
 
     def test_T74_measurement_approval(self):
@@ -128,3 +154,9 @@ class TestVerificationConcurrency(unittest.TestCase):
 
     def test_reopening_verification(self):
         self.race('reopen_verify')
+
+    def test_evidence_replacement_approval(self):
+        self.race('replace_approve')
+
+    def test_parcel_correction_verification(self):
+        self.race('correction_verify')
