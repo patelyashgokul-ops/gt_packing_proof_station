@@ -120,6 +120,10 @@ eligible exceptions with a meaningful reason and current input fingerprint. Ever
 native picking/session/company/station access under locks. Successful item review is required before
 approval. Policy permission is snapshotted. Configured separation of duties denies approval by the
 session operator, measurement actor or detecting actor. No blanket approval or frontend state trust.
+Hard failures can be requested and returned for correction; these review transitions never waive
+integrity or make them approvable. Required reasons must be real text, not coerced booleans or numbers.
+Canonical measurements that underflow to zero or yield nonfinite calculations are rejected before
+an audit result is created.
 
 Approval snapshots capture session/revision/parcel, policy, allocation/product/lot/quantity facts,
 the immutable weight record and numeric measurement facts, relevant category/evidence set, reason,
