@@ -1,0 +1,39 @@
+<odoo>
+  <record id="policy_proof_form" model="ir.ui.view">
+    <field name="name">gt.packing.policy.proof</field><field name="model">gt.packing.policy</field><field name="inherit_id" ref="policy_workflow_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//field[@name='default_packaging_weight_kg']" position="after"><field name="allow_manual_tare_override"/><field name="prohibit_self_approval"/></xpath>
+      <xpath expr="//div[@role='alert']" position="replace"><div class="alert alert-info" role="alert">Item, weight and photo verification use the session policy snapshot. Policy changes apply to new session revisions. Delivery completion enforcement is inactive until Phase 4.</div></xpath>
+    </field>
+  </record>
+  <record id="exception_proof_form" model="ir.ui.view">
+    <field name="name">gt.packing.exception.proof</field><field name="model">gt.packing.exception</field><field name="inherit_id" ref="exception_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//form/sheet" position="before"><header>
+        <button name="action_station" type="object" string="Open Packing Station"/>
+        <button name="action_review" type="object" string="Review Specific Exception" class="btn-primary" invisible="not approval_eligible"/>
+      </header></xpath>
+      <xpath expr="//field[@name='description']" position="after"><field name="approval_eligible"/><field name="category"/><field name="weight_id"/><field name="facts"/><field name="input_fingerprint"/><field name="review_history"/><field name="warehouse_id"/><field name="station_id"/></xpath>
+      <xpath expr="//form/sheet/group" position="before"><div class="alert alert-warning" role="alert">Identity, tracking, allocation and quantity failures cannot be approved. Correct their underlying facts. Approved weight or photo exceptions remain distinct from passed checks and collected evidence.</div></xpath>
+    </field>
+  </record>
+  <record id="exception_proof_search" model="ir.ui.view">
+    <field name="name">gt.packing.exception.proof.search</field><field name="model">gt.packing.exception</field><field name="inherit_id" ref="exception_search"/>
+    <field name="arch" type="xml"><xpath expr="//search" position="inside">
+      <field name="warehouse_id"/><field name="station_id"/><field name="operator_id"/><field name="exception_type"/><field name="severity"/>
+      <filter name="open" string="Open" domain="[('state','=','open')]"/><filter name="review" string="Pending approval" domain="[('state','=','under_review')]"/>
+      <filter name="approved" string="Approved" domain="[('state','=','approved')]"/><filter name="rejected" string="Rejected" domain="[('state','=','rejected')]"/>
+      <filter name="resolved" string="Resolved" domain="[('state','=','resolved')]"/><filter name="superseded" string="Superseded" domain="[('state','=','superseded')]"/>
+      <filter name="date" string="Detected date" date="detected_at"/>
+    </xpath></field>
+  </record>
+  <record id="exception_decision_form" model="ir.ui.view">
+    <field name="name">gt.packing.exception.decision.form</field><field name="model">gt.packing.exception.decision</field>
+    <field name="arch" type="xml"><form><group><field name="exception_id" readonly="1"/><field name="expected_fingerprint" readonly="1"/><field name="decision"/><field name="reason" placeholder="Explain the business decision for this specific parcel and exception"/></group><footer><button name="action_apply" string="Apply decision" type="object" class="btn-primary"/><button string="Cancel" special="cancel"/></footer></form></field>
+  </record>
+  <record id="menu_exception" model="ir.ui.menu"><field name="name">Exceptions</field><field name="parent_id" ref="menu_root"/><field name="sequence">10</field></record>
+  <record id="session_proof_form" model="ir.ui.view">
+    <field name="name">gt.packing.session.proof</field><field name="model">gt.packing.session</field><field name="inherit_id" ref="session_form"/>
+    <field name="arch" type="xml"><xpath expr="//field[@name='state']" position="after"><field name="verified_by"/><field name="verified_at"/><field name="final_fingerprint"/></xpath></field>
+  </record>
+</odoo>

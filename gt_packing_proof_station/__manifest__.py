@@ -10,7 +10,7 @@
  'depends': ['stock', 'sale_stock', 'delivery', 'stock_delivery', 'mail', 'web'],
  'data': ['security/groups.xml',
           'security/ir.access.csv',
-          'views/foundation.xml', 'views/workflow.xml'],
+          'views/foundation.xml', 'views/workflow.xml', 'views/verification.xml'],
  'assets': {'web.assets_backend': ['gt_packing_proof_station/static/src/station.js',
                                    'gt_packing_proof_station/static/src/station.xml',
                                    'gt_packing_proof_station/static/src/station.scss']},

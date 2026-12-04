@@ -162,6 +162,18 @@ class ExceptionRecord(models.Model):
     station_id = fields.Many2one(related='session_id.station_id', store=True)
     operator_id = fields.Many2one(related='session_id.operator_id', store=True)
     approval_eligible = fields.Boolean(compute='_eligible')
+    activity_id = fields.Many2one('mail.activity', ondelete='set null')
+
+    def action_review(self):
+        self.ensure_one()
+        self.session_id._authorize()
+        return {'type': 'ir.actions.act_window', 'name': _('Review packing exception'),
+                'res_model': 'gt.packing.exception.decision', 'view_mode': 'form', 'target': 'new',
+                'context': {'default_exception_id': self.id, 'default_expected_fingerprint': self.input_fingerprint}}
+
+    def action_station(self):
+        self.ensure_one()
+        return self.session_id.action_station()
 
     def _eligible(self):
         for record in self:
@@ -493,6 +505,26 @@ class Session(models.Model):
                  'at': fields.Datetime.to_string(fields.Datetime.now())}
         update(exception, dict({'state': state, 'resolution_reason': reason, 'reviewed_by': self.env.uid,
             'reviewed_at': fields.Datetime.now(), 'review_history': [*(exception.review_history or []), entry]}, **(extra or {})))
+        if exception.activity_id and state in ('resolved', 'superseded', 'approved', 'rejected'):
+            # Owned activity, created only by this service on the authorized delivery.
+            exception.activity_id.sudo().action_feedback(feedback=_('Packing exception %s: %s', state, reason))
+
+    def _review_activity(self, exception):
+        if exception.activity_id.exists():
+            return
+        managers = self.station_id.authorized_user_ids.filtered(lambda u: u.active and
+            self.company_id in u.company_ids and u.has_group('gt_packing_proof_station.group_manager') and
+            u.has_group('stock.group_stock_user'))
+        managers = managers.filtered(lambda u: not (self.policy_snapshot or {}).get('prohibit_self_approval') or
+            u.id not in (self.operator_id.id, exception.weight_id.measured_by.id))
+        if not managers:
+            return
+        activity = self.env['mail.activity'].sudo().with_context(mail_activity_quick_update=True).create({
+            'res_model_id': self.env['ir.model']._get_id('stock.picking'), 'res_id': self.picking_id.id,
+            'activity_type_id': self.env.ref('mail.mail_activity_data_todo').id,
+            'user_id': managers[0].id, 'summary': _('Packing exception review: %s', exception.exception_type),
+            'note': _('Open Packing Proof Exceptions to review %s. No photographs are included.', self.name)})
+        update(exception, {'activity_id': activity.id})
 
     def exception_action(self, exception_id, action, reason, expected_fingerprint=False):
         self._lock()
@@ -505,6 +537,8 @@ class Session(models.Model):
             raise ValidationError(_('Choose a supported decision and give a meaningful reason.'))
         if action in ('approve', 'reject') and not self.env.user.has_group('gt_packing_proof_station.group_manager'):
             raise AccessError(_('Packing manager required for approval decisions.'))
+        if action in ('approve', 'reject') and not expected_fingerprint:
+            raise ValidationError(_('Refresh the exception and submit its current facts fingerprint.'))
         if action == 'return' and not self.env.user.has_group('gt_packing_proof_station.group_supervisor'):
             raise AccessError(_('Supervisor required to return an issue for correction.'))
         current = self._sync_requirements()
@@ -531,6 +565,8 @@ class Session(models.Model):
             if exception.state == 'approved':
                 raise ValidationError(_('An approved exception requires changed facts before further review.'))
             self._decision(exception, {'request': 'under_review', 'return': 'open', 'reject': 'rejected'}[action], reason)
+            if action == 'request':
+                self._review_activity(exception)
         self._audit('exception_' + action, reason)
         return self.station_state()
 
@@ -660,6 +696,22 @@ class Attachment(models.Model):
     def _get_raw_access_token(self):
         self._protect_packing()
         return super()._get_raw_access_token()
+
+
+class ExceptionDecision(models.TransientModel):
+    _name = 'gt.packing.exception.decision'
+    _description = 'Controlled packing exception decision'
+    exception_id = fields.Many2one('gt.packing.exception', required=True)
+    expected_fingerprint = fields.Char(required=True)
+    decision = fields.Selection([('request', 'Request review'), ('return', 'Return for correction'),
+        ('approve', 'Approve specific exception'), ('reject', 'Reject request')], required=True, default='request')
+    reason = fields.Text(required=True)
+
+    def action_apply(self):
+        self.ensure_one()
+        self.exception_id.session_id.exception_action(self.exception_id.id, self.decision,
+                                                      self.reason, self.expected_fingerprint)
+        return {'type': 'ir.actions.act_window_close'}
 
 
 class Binary(models.AbstractModel):

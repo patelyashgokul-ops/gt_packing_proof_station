@@ -37,3 +37,4 @@ company_weight,Company isolation weight,gt.packing.weight,,crud,"[('company_id',
 parent_weight,Parent authorization weight,gt.packing.weight,,crud,"[('session_id','access','read')]"
 access_weight,Read weight,gt.packing.weight,group_operator,r,"[('session_id.station_id.authorized_user_ids','in',[user.id])] if user.has_group('stock.group_stock_user') else [('id','=',0)]"
 review_weight,Review weight,gt.packing.weight,group_supervisor,r,"[] if user.has_group('stock.group_stock_user') else [('id','=',0)]"
+access_decision,Exception decision wizard,gt.packing.exception.decision,group_operator,crud,
