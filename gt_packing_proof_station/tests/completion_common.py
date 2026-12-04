@@ -1,4 +1,5 @@
 from unittest.mock import patch
+import uuid
 from odoo.exceptions import ValidationError
 from .workflow_common import WorkflowCase
 from ..models.workflow import update
@@ -31,6 +32,7 @@ class CompletionCase(WorkflowCase):
     def new_delivery(self, operation=None, demand=2, actual=2):
         operation = operation or self.operation
         picking = self.env['stock.picking'].create({'picking_type_id': operation.id,
+            'name': 'P4-TEST/' + uuid.uuid4().hex,
             'location_id': operation.default_location_src_id.id,
             'location_dest_id': operation.default_location_dest_id.id})
         move = self.env['stock.move'].create({'product_id': self.products[0].id,

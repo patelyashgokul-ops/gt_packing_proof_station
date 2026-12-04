@@ -19,7 +19,7 @@ class TestCompletionConcurrency(unittest.TestCase):
             session = env['gt.packing.session'].browse(fixture['session'])
             operation = session.picking_id.picking_type_id.copy({'name': 'Isolated ' + uuid.uuid4().hex})
             session.station_id.operation_type_ids = operation
-            session.picking_id.picking_type_id = operation
+            session.picking_id.write({'picking_type_id': operation.id, 'name': 'P4-RACE/' + uuid.uuid4().hex})
             policy_service = env['gt.packing.policy']
             with patch.object(type(policy_service), '_enforcement_release_ready', return_value=True):
                 policy = policy_service.create({'name': 'Acceptance only', 'operation_type_id': operation.id,
