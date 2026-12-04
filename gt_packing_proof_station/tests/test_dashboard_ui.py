@@ -1,0 +1,43 @@
+from odoo.tests import HttpCase, tagged
+from .dashboard_common import DashboardCase
+
+
+@tagged('post_install', '-at_install', 'phase5_browser')
+class TestDashboardUi(DashboardCase, HttpCase):
+    _wait = '''
+        async function until(fn) {
+            for (let i=0;i<1000;i++) { if (fn()) return; await new Promise(r=>setTimeout(r,20)); }
+            throw new Error('Dashboard condition timed out');
+        }
+    '''
+
+    def url(self):
+        return '/odoo/action-%s' % self.env.ref('gt_packing_proof_station.action_dashboard').id
+
+    def test_T45_dashboard_empty_history(self):
+        self.browser_js(self.url(), self._wait + '''(async()=>{
+            await until(()=>document.querySelectorAll('.pps_kpi').length===12);
+            const root=document.querySelector('.o_pps_dashboard');
+            if(!root.textContent.includes('No completed shipments for this period.')) throw new Error('Missing empty history state');
+            if(!root.textContent.includes('N/A')) throw new Error('Empty denominator must show N/A');
+            if(root.querySelector('img')) throw new Error('Dashboard unexpectedly loads photographs');
+            console.log('test successful');
+        })();''', login=self.manager.login, timeout=90)
+
+    def test_filters_and_drilldown(self):
+        self.browser_js(self.url(), self._wait + '''(async()=>{
+            await until(()=>document.querySelectorAll('.pps_kpi').length===12);
+            const buttons=[...document.querySelectorAll('.pps_kpi')];
+            const packing=buttons.find(b=>b.textContent.includes('In Packing'));
+            if(!packing) throw new Error('Missing packing KPI');
+            packing.click();
+            await until(()=>document.querySelector('.o_list_view'));
+            console.log('test successful');
+        })();''', login=self.manager.login, timeout=90)
+
+    def test_operator_cannot_open_analytics(self):
+        self.browser_js(self.url(), self._wait + '''(async()=>{
+            await until(()=>document.querySelector('.o_pps_dashboard [role="alert"]'));
+            if(document.querySelectorAll('.pps_kpi').length) throw new Error('Operator analytics leak');
+            console.log('test successful');
+        })();''', login=self.operator.login, timeout=90)
