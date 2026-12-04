@@ -21,12 +21,13 @@
   <template id="packing_review"><t t-call="web.html_container"><t t-foreach="entries" t-as="entry"><t t-call="gt_packing_proof_station.evidence_document"/></t></t></template>
   <template id="evidence_document">
     <t t-set="o" t-value="entry['record']"/><t t-set="f" t-value="entry['facts']"/>
+    <t t-set="company" t-value="o.company_id"/>
     <t t-call="web.external_layout">
       <div class="page">
         <style>
           .pps-report { font-size: 12px; color: #243247; }
           .pps-report h1 { font-size: 23px; color: #163754; margin: 12px 0; }
-          .pps-report h2 { font-size: 15px; color: #163754; margin-top: 18px; border-bottom: 1px solid #ccd5df; padding-bottom: 5px; }
+          .pps-report h2 { font-size: 15px; color: #163754; margin-top: 18px; border-bottom: 1px solid #ccd5df; padding-bottom: 5px; page-break-after: avoid; }
           .pps-report table { width: 100%; border-collapse: collapse; table-layout: fixed; }
           .pps-report th, .pps-report td { padding: 6px; vertical-align: top; overflow-wrap: anywhere; word-wrap: break-word; }
           .pps-report th { background: #eaf0f5; }
@@ -66,8 +67,9 @@
             <h2>Photo Evidence — <span t-out="parcel['reference']"/></h2>
             <t t-foreach="['open_box','sealed_parcel','shipping_label','damage','other']" t-as="category">
               <t t-set="photos" t-value="[e for e in f['evidence'] if e['parcel_id'] == parcel['id'] and e['category'] == category]"/>
-              <t t-if="photos"><h3 style="font-size:12px" t-out="category.replace('_',' ').title()"/>
+              <t t-if="photos">
                 <div class="pps-photo" t-foreach="photos" t-as="photo">
+                  <h3 t-if="photo_first" style="font-size:12px" t-out="category.replace('_',' ').title()"/>
                   <img t-att-src="image_data_uri(entry['photos'][photo['id']].thumbnail)" alt="Recorded packing photograph"/>
                   <p class="pps-small">Evidence <span t-out="photo['id']"/> · <span t-out="photo['by']"/> · <span t-field="entry['photos'][photo['id']].uploaded_at"/></p>
                 </div>
@@ -79,7 +81,7 @@
           <p t-if="not f['exceptions']">No approved exceptions.</p>
           <div t-foreach="f['exceptions']" t-as="exception">
             <p><strong t-out="exception['type'].replace('_',' ').title()"/> · <span t-out="exception['parcel']"/><br/>Reason: <span t-out="exception['reason']"/><br/>Approved by <span t-out="exception['actor']"/> at <span t-out="exception['at']"/> UTC.</p>
-            <p class="pps-small">Recorded expected and actual facts: <span t-out="exception['facts']"/></p>
+            <p>Expected: <span t-out="exception.get('expected', exception['facts'].get('measurement', {}).get('expected_kg', 'Unavailable'))"/>. Actual: <span t-out="exception.get('actual', exception['facts'].get('measurement', {}).get('actual_kg', 'Missing - Exception Approved'))"/>.</p>
           </div>
           <h2>Packing and Completion Personnel</h2>
           <p>Packing operator: <span t-out="f['operator']"/><br/>Verification actor: <span t-out="f['verifier'] or 'Pending'"/><br/>Started: <span t-out="f['started_at']"/> UTC<br/>Verified: <span t-out="f['verified_at'] or 'Pending'"/> UTC<br/>Completion actor: <span t-out="f.get('completion_actor', 'Pending')"/></p>

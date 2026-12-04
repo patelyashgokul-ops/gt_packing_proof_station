@@ -290,10 +290,14 @@ class Session(models.Model):
                     'filename': photo.filename, 'by': photo.uploaded_by.display_name,
                     'at': fields.Datetime.to_string(photo.uploaded_at)})
         for exception in self.exception_ids.filtered(lambda e: self._valid_approval(e)).sorted('id'):
+            measurement = (exception.facts or {}).get('measurement', {})
             approvals.append({'id': exception.id, 'type': exception.exception_type,
                 'parcel': exception.parcel_id.parcel_reference or '', 'reason': exception.resolution_reason,
                 'actor': exception.approved_by.display_name, 'at': fields.Datetime.to_string(exception.approved_at),
-                'facts': exception.facts, 'fingerprint': exception.approval_fingerprint})
+                'facts': exception.facts, 'fingerprint': exception.approval_fingerprint,
+                'expected': (str(measurement.get('expected_kg')) + ' kg') if measurement else
+                    _('Required %s photograph', (exception.category or '').replace('_', ' ')) if exception.exception_type == 'missing_photo' else _('Available product weight'),
+                'actual': (str(measurement.get('actual_kg')) + ' kg') if measurement else _('Missing - Exception Approved')})
         return {'schema_version': 1, 'delivery': picking.name, 'sale_order': picking.sale_id.name or picking.origin or '',
             'customer': picking.partner_id.name or '', 'warehouse': picking.picking_type_id.warehouse_id.name or '',
             'operation': picking.picking_type_id.name, 'company': picking.company_id.name,
