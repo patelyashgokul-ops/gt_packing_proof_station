@@ -6,6 +6,7 @@ No JSON context key confers a stock completion capability.
 from contextlib import contextmanager
 from contextvars import ContextVar
 import hashlib
+from markupsafe import Markup
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
@@ -333,8 +334,28 @@ class Snapshot(models.Model):
     content_fingerprint = fields.Char(required=True)
     tracking_event_ids = fields.One2many('gt.packing.tracking.event', 'snapshot_id')
     audit_event_ids = fields.One2many(related='session_id.audit_event_ids')
+    product_summary_html = fields.Html(compute='_historical_summaries', sanitize=True)
+    weight_summary_html = fields.Html(compute='_historical_summaries', sanitize=True)
+    exception_summary_html = fields.Html(compute='_historical_summaries', sanitize=True)
+    photo_ids = fields.Many2many('gt.packing.evidence', compute='_historical_summaries')
     _session_unique = models.Constraint('UNIQUE(session_id)', 'A session has exactly one authoritative shipment snapshot.')
     _picking_unique = models.Constraint('UNIQUE(picking_id)', 'A delivery has exactly one authoritative shipment snapshot.')
+
+    def _historical_summaries(self):
+        for snapshot in self:
+            facts = snapshot.content or {}
+            rows = [Markup('<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>').format(
+                p['name'], p['reference'], p['shipped_qty'], p['uom'], p['lot'] or '—', p['parcel'])
+                for p in facts.get('products', [])]
+            snapshot.product_summary_html = Markup('<table class="table table-sm"><thead><tr><th>Product</th><th>Reference</th><th>Shipped quantity</th><th>UoM</th><th>Lot / Serial</th><th>Parcel</th></tr></thead><tbody>{}</tbody></table>').format(Markup('').join(rows))
+            rows = [Markup('<tr><td>{}</td><td>{}</td><td>{:.3f}</td><td>{:.3f}</td><td>{:+.3f}</td><td>{:.2f}</td><td>{}</td></tr>').format(
+                p['reference'], p['native_package'] or 'Logical parcel', p['expected_kg'], p['actual_kg'],
+                p['difference_kg'], p['variance_percent'], p['weight_result']) for p in facts.get('parcels', [])]
+            snapshot.weight_summary_html = Markup('<table class="table table-sm"><thead><tr><th>Parcel</th><th>Native package</th><th>Expected kg</th><th>Actual kg</th><th>Difference kg</th><th>Variance %</th><th>Recorded result</th></tr></thead><tbody>{}</tbody></table>').format(Markup('').join(rows))
+            rows = [Markup('<p><strong>{}</strong> · {}<br/>{}<br/>Approved by {} at {} UTC</p>').format(
+                e['type'], e['parcel'], e['reason'], e['actor'], e['at']) for e in facts.get('exceptions', [])]
+            snapshot.exception_summary_html = Markup('').join(rows) if rows else '<p>No approved exceptions.</p>'
+            snapshot.photo_ids = self.env['gt.packing.evidence'].browse([e['id'] for e in facts.get('evidence', [])])
 
     def _report_access(self):
         self.check_access('read')
@@ -385,11 +406,48 @@ class Picking(models.Model):
     packing_enforced = fields.Boolean(compute='_packing_completion_info', groups='gt_packing_proof_station.group_operator')
     packing_completed_snapshot_ids = fields.One2many('gt.packing.shipment.snapshot', 'picking_id', copy=False,
         groups='gt_packing_proof_station.group_operator')
+    packing_verified_at = fields.Datetime(compute='_packing_completion_info', groups='gt_packing_proof_station.group_operator')
+    packing_completed_at = fields.Datetime(compute='_packing_completion_info', groups='gt_packing_proof_station.group_operator')
+    packing_verified_parcel_count = fields.Integer(compute='_packing_completion_info', groups='gt_packing_proof_station.group_operator')
+    packing_outstanding_blockers = fields.Text(compute='_packing_completion_info', groups='gt_packing_proof_station.group_operator')
 
     def _packing_completion_info(self):
         required = self._packing_required()
         for picking in self:
             picking.packing_enforced = picking in required
+            session = picking.current_packing_session_id
+            picking.packing_verified_at = session.verified_at
+            picking.packing_completed_at = session.completed_at
+            picking.packing_verified_parcel_count = len(session.parcel_ids) if session.state in ('verified', 'completed') else 0
+            picking.packing_outstanding_blockers = ('\n'.join(session._readiness()['blocking_requirements'])
+                if session and session.state in ('packing', 'review', 'verified') else
+                _('A verified packing session is required.') if picking in required and not session else '')
+
+    def _packing_records_action(self, model, title):
+        self.ensure_one()
+        self.check_access('read')
+        if not self.env.user.has_group('gt_packing_proof_station.group_operator'):
+            raise AccessError(_('Packing role required.'))
+        return {'type': 'ir.actions.act_window', 'name': title, 'res_model': model,
+            'view_mode': 'list,form', 'domain': [('session_id.picking_id', '=', self.id)]}
+
+    def action_packing_evidence(self):
+        return self._packing_records_action('gt.packing.evidence', _('Packing Evidence'))
+
+    def action_packing_exceptions(self):
+        return self._packing_records_action('gt.packing.exception', _('Packing Exceptions'))
+
+    def action_shipment_evidence(self):
+        return self._packing_records_action('gt.packing.shipment.snapshot', _('Shipment Evidence'))
+
+    def action_open_packing_station(self):
+        self.ensure_one()
+        self.check_access('read')
+        if not self.env.user.has_group('gt_packing_proof_station.group_operator'):
+            raise AccessError(_('Packing role required.'))
+        if self.current_packing_session_id:
+            return self.current_packing_session_id.action_station()
+        return self.env.ref('gt_packing_proof_station.action_packing_station').read()[0]
 
     def _packing_required(self):
         eligible = self.filtered(lambda p: p.picking_type_id.code == 'outgoing' and p.state != 'cancel')
