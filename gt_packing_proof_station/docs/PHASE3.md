@@ -59,8 +59,9 @@ requirements are independent per parcel. Damage/other are optional. A repeated S
 parcel is rejected with an actionable duplicate message; it is a verification concern, not evidence
 of fraud. Use independently selected photographs for separate required categories.
 
-JPEG and PNG work with the installed Pillow. WebP is accepted only where Pillow can safely decode
-it; this host's Pillow has **no WebP codec**. Animated/multipage images, HTML, SVG, executables,
+JPEG and PNG work with the installed Pillow. Odoo preloads only a minimal Pillow format registry;
+the addon explicitly registers the existing WebP plugin when its codec is available. No plugins for
+unsupported formats are loaded by this service. Animated/multipage images, HTML, SVG, executables,
 corrupt data, mismatched claimed MIME, >10 MiB decoded content, >25 million pixels, or a dimension
 above 16,000 pixels are rejected server-side. Encoded size is checked before decoding; Pillow bomb
 warnings become errors; verification and full decoding are both performed. No new library is needed.
@@ -83,8 +84,11 @@ company, no public flag and no token. Standard attachment ACLs recursively check
 and native picking access. Both metadata and binary content inherit company and stock restrictions.
 Direct attachment creation/reassignment/write/unlink/token generation are prohibited for this owner.
 The custom `ir.binary._find_record` extension requires authenticated record access on standard
-content, image and preview routes even when a token is supplied. This closes the native binary-route
-token fast path for protected packing evidence. Thumbnails use a private non-attachment BinaryBytes
+content, image and preview routes even when a token is supplied. A supported controller extension
+also rejects unauthorized image requests before native placeholder handling and enforces private,
+no-store cache headers, including when an arbitrary token or immutable URL query is supplied.
+This closes native binary-route token and shared-cache paths for protected packing evidence.
+Thumbnails use a private non-attachment BinaryBytes
 field under the same evidence ACL. Guessed IDs do not grant access.
 
 Checksums and append-only application permissions aid integrity review. They do not establish

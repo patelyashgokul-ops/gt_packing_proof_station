@@ -12,6 +12,12 @@ import warnings
 from decimal import Decimal
 
 from PIL import Image
+try:
+    # Odoo preloads a minimal Pillow registry and disables automatic plugin loading.
+    # Register only the explicitly supported WebP plugin, when its codec is installed.
+    from PIL import WebPImagePlugin  # noqa: F401
+except ImportError:
+    pass
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tools.binary import BinaryBytes
@@ -124,10 +130,6 @@ class Weight(models.Model):
 
 class Parcel(models.Model):
     _inherit = 'gt.packing.parcel'
-    weight_status = fields.Selection([(v, label) for v, label in [
-        ('unrecorded', 'Not Measured'), ('unknown', 'Missing Product Weight'), ('pending', 'Invalidated'),
-        ('matched', 'Passed'), ('mismatch', 'Weight Mismatch'), ('not_required', 'Not Required'),
-        ('approval_required', 'Approval Required'), ('exception_approved', 'Exception Approved')]])
     current_weight_id = fields.Many2one('gt.packing.weight', ondelete='restrict')
     weight_ids = fields.One2many('gt.packing.weight', 'parcel_id')
     tare_source = fields.Char()

@@ -233,7 +233,10 @@ class Parcel(models.Model):
     actual_weight_recorded = fields.Boolean()
     weight_difference_kg = fields.Float()
     weight_variance_percent = fields.Float()
-    weight_status = fields.Selection([(x,x.title()) for x in ['unrecorded','unknown','pending','matched','mismatch']], default='unrecorded')
+    weight_status = fields.Selection([
+        ('unrecorded', 'Not Measured'), ('unknown', 'Missing Product Weight'), ('pending', 'Invalidated'),
+        ('matched', 'Passed'), ('mismatch', 'Weight Mismatch'), ('not_required', 'Not Required'),
+        ('approval_required', 'Approval Required'), ('exception_approved', 'Exception Approved')], default='unrecorded')
     allocation_ids = fields.One2many('gt.packing.allocation','parcel_id')
     evidence_ids = fields.One2many('gt.packing.evidence','parcel_id')
     _reference_unique = models.Constraint('UNIQUE(session_id,parcel_reference)', 'Parcel reference must be unique in session.')

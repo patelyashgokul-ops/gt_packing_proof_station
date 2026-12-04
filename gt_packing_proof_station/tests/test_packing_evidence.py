@@ -1,5 +1,6 @@
 import base64
 import hashlib
+from PIL import Image
 from unittest.mock import patch
 from odoo.tests import tagged
 from odoo.exceptions import ValidationError, AccessError
@@ -11,8 +12,7 @@ from ..models.verification import validate_photo
 class TestPackingEvidence(ProofCase):
     def test_T27_T28_valid_images(self):
         formats = [('JPEG', 'image/jpeg'), ('PNG', 'image/png')]
-        from PIL import features
-        if features.check('webp'):
+        if 'WEBP' in Image.SAVE and 'WEBP' in Image.OPEN:
             formats.append(('WEBP', 'image/webp'))
         for fmt, mime in formats:
             raw = self.image(fmt=fmt)
