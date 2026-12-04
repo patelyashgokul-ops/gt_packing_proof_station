@@ -6,11 +6,12 @@ Golok Technology · `gt_packing_proof_station` · Odoo 20 Community · USD 129.
 
 `active` continues to mean that a policy is available to the packing station.
 `delivery_enforcement` is a separate, default-off, server-validated setting.
-`_enforcement_release_ready()` currently returns **False**. Activation is rejected,
-including through import/RPC, until mandatory Phase 4 acceptance is complete.
-Tests temporarily patch this private release decision in disposable databases;
-neither a client context flag nor a public business method can open it.
-Do not deploy this development state as completed Phase 4 enforcement.
+`_enforcement_release_ready()` returns **True** in the Phase 4 release source.
+This makes explicit manager activation available; it enables no policy by default.
+The gate's failure behavior is tested independently, as is real activation
+without a fixture override. Neither client context nor a public business method
+can alter the private release decision. See the actual acceptance report before
+deploying; availability alone is not a substitute for its recorded decision.
 
 ## Installed stock APIs
 
@@ -226,8 +227,10 @@ Use `C:/PycharmProjects/odoo20/.venv/Scripts/python.exe .test/run_phase4.py MODE
 Modes: `install`, `target`, `suite`, `browser`, `concurrency`, `upgrade`, `static`,
 `javascript`, `fresh`, `quant`, `shipment-browser`, `release-gate`, `upgrade-clean`,
 `preserve`, `verify`, `environment`, `finish`, `fresh-final`, and `cancellation`.
-Only the disposable `gt_pps_phase4_20261204`, `gt_pps_phase4_clean_20261204`,
-and fresh `gt_pps_phase4_final_20261204` are used. Concurrency/preservation run on the clean
+Only disposable `gt_pps_phase4_20261204`, `gt_pps_phase4_clean_20261204`,
+`gt_pps_phase4_final_20261204` and `gt_pps_phase4_release_20261204` are used.
+`business-browser` runs the standalone two-user sample journey; `latest-clean`
+runs focused guard/audit regressions separately. Concurrency/preservation run on the clean
 database separately from native transactional tests. Prior phase databases are not
 upgraded by this runner. Logs, failed attempts and real generated artifacts are
 retained under `.test/`. See `.test/PHASE4_REPORT.md` and traceability for actual
@@ -235,8 +238,10 @@ executed counts and outstanding acceptance; the presence of a test is not a pass
 
 ## Phase 5 prerequisites
 
-Close every Phase 4 acceptance gap before opening the release gate, verify the
-entire final source through fresh installation and populated upgrade, and confirm
-browser/PDF/concurrency/multi-company behavior on the target installation.
+Use the final acceptance decision and source manifest recorded under `.test/`.
+Preserve schema-version-1 historical facts and original attachments, compatible
+renderers, stock authority and documented lock ordering. Repeat supported
+browser/PDF/concurrency/multi-company acceptance for deployment-specific
+connectors and extend the existing regression suite for Phase 5 changes.
 No excluded hardware/video/AI/portal/marketplace/label/refund/blockchain feature,
 Apps Store page, customer ZIP, or premium dashboard is included in Phase 4.

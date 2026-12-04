@@ -118,3 +118,11 @@ class TestDeliveryGuard(CompletionCase):
         with self.assertRaises(ValidationError):
             policy.write({'delivery_enforcement': True})
         self.assertFalse(policy.delivery_enforcement)
+
+    def test_released_activation_without_fixture_override(self):
+        self.release.stop()
+        self.assertTrue(self.policy._enforcement_release_ready())
+        policy = self.policy.copy({'operation_type_id': self.operation.copy({'name': 'Released activation'}).id,
+            'delivery_enforcement': False})
+        policy.write({'delivery_enforcement': True})
+        self.assertTrue(policy.delivery_enforcement)

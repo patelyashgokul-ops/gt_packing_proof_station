@@ -1,6 +1,6 @@
 """Stock completion boundary and append-only shipment records.
 
-The release gate deliberately remains closed until Phase 4 acceptance is complete.
+Enforcement availability is released; each eligible operation requires explicit activation.
 No JSON context key confers a stock completion capability.
 """
 from contextlib import contextmanager
@@ -70,13 +70,12 @@ def lock_stock_mutation(pickings, protect_done=True):
 class Policy(models.Model):
     _inherit = 'gt.packing.policy'
     delivery_enforcement = fields.Boolean(default=False, copy=False,
-        help='Release-gated. Active configuration alone does not enable stock completion enforcement.')
+        help='Require verified packing for this warehouse outgoing operation. Active configuration alone does not enable enforcement.')
     configuration_revision = fields.Integer(default=1, readonly=True, copy=False)
 
     @api.model
     def _enforcement_release_ready(self):
-        # Switch only after mandatory Phase 4 checks, including PDF/browser/races, pass.
-        return False
+        return True
 
     def _snapshot(self):
         return dict(super()._snapshot(), delivery_enforcement=self.delivery_enforcement,
