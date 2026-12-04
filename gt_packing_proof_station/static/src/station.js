@@ -15,11 +15,12 @@ export class PackingStation extends Component {
         this.notification = useService("notification");
         this.state = proxy({ stations: [], station: "", query: "", results: [], session: null,
             parcel: "", barcode: "", lot: "", quantity: 1, busy: false, message: "", success: false,
-            pending: null, parcelName: "", reason: "", destination: "", manualProduct: "" });
+            pending: null, parcelName: "", reason: "", destination: "", manualProduct: "",
+            weight: "", weightUnit: "kg", category: "open_box", photo: null, preview: "", notes: "", replaceId: "" });
         // OWL 3 t-model binds writable signals, while the ledger view uses a reactive proxy.
         this.formModels = Object.fromEntries([
             "station", "query", "parcel", "barcode", "lot", "quantity", "parcelName", "reason",
-            "destination", "manualProduct",
+            "destination", "manualProduct", "weight", "weightUnit", "category", "notes", "replaceId",
         ].map((name) => [name, computed(() => this.state[name], {
             set: (value) => { this.state[name] = value; },
         })]));
@@ -159,13 +160,56 @@ export class PackingStation extends Component {
     }
     async workflow(method) {
         await this.run(async () => {
-            const result = await this.call(method, ["cancel_session", "supersede_session"].includes(method) ? [this.state.reason] : []);
+            const result = await this.call(method, ["cancel_session", "supersede_session", "reopen_verification", "refresh_product_weights"].includes(method) ? [this.state.reason] : []);
             if (method === "review_items") {
                 this.state.message = result.message;
                 this.state.success = result.ok;
                 this.setSession(await this.call("station_state"));
-            } else { this.setSession(result); }
+            } else {
+                this.setSession(result);
+                if (result.verification_error) { this.state.message = result.verification_error; this.state.success = false; }
+            }
         });
+    }
+    async recordWeight() {
+        await this.run(async () => this.setSession(await this.call("record_weight",
+            [Number(this.state.parcel), this.state.weight, this.state.weightUnit, this.state.reason])));
+    }
+    async recalculate() {
+        await this.run(async () => this.setSession(await this.call("recalculate_weight", [Number(this.state.parcel)])));
+    }
+    async choosePhoto(event) {
+        const file = event.target.files?.[0];
+        if (!file) { return; }
+        if (file.size > 10 * 1024 * 1024) {
+            this.state.message = _t("Photographs must be at most 10 MiB."); this.state.success = false; return;
+        }
+        await this.run(async () => {
+            const value = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = () => reject(new Error(_t("Unable to read photograph. Try file upload again.")));
+                reader.readAsDataURL(file);
+            });
+            this.state.photo = { encoded: value.split(",")[1], filename: file.name, mimetype: file.type };
+            this.state.preview = value;
+        });
+    }
+    async uploadPhoto() {
+        if (!this.state.photo) { return; }
+        await this.run(async () => {
+            const file = this.state.photo;
+            this.setSession(await this.call("upload_photo", [Number(this.state.parcel), this.state.category,
+                file.encoded, file.filename, file.mimetype, this.state.notes, Number(this.state.replaceId) || false, this.state.reason]));
+            this.state.photo = null; this.state.preview = ""; this.state.replaceId = "";
+        });
+    }
+    async exceptionAction(exception, action) {
+        await this.run(async () => this.setSession(await this.call("exception_action",
+            [exception.id, action, this.state.reason, exception.fingerprint])));
+    }
+    get activeParcel() {
+        return this.state.session?.parcels.find((p) => String(p.id) === this.state.parcel);
     }
     get activeContents() {
         return this.state.session?.parcels.find((p) => String(p.id) === this.state.parcel)?.contents || [];

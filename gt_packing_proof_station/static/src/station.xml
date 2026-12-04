@@ -35,6 +35,61 @@
         </div>
       </section>
       <div t-if="s.changed" class="alert alert-warning">Delivery Changed. Packing is blocked. A supervisor must supersede this session and begin a new revision with fresh scans.</div>
+      <nav class="o_pps_card mb-3 d-flex flex-wrap gap-3" aria-label="Packing workflow steps">
+        <span>1. Select Delivery</span><span>2. Scan Items</span><span>3. Verify Weight</span><span>4. Capture Evidence</span><span>5. Review Exceptions</span><strong>6. Verified</strong>
+      </nav>
+      <section class="o_pps_card mb-3" aria-label="Packing proof summary">
+        <h2>Verification summary</h2><p>Item Verification: <t t-if="s.reviewed">Passed</t><t t-else="">Pending</t> · Final Packing Readiness: <strong><t t-if="s.proof.ready">Ready</t><t t-else="">Blocked</t></strong></p>
+        <p>Outstanding weight checks: <t t-out="s.proof.outstanding_weight_checks.length"/> · Missing photo categories: <t t-out="s.proof.missing_photo_categories.length"/> · Exception Approved: <t t-out="s.proof.approved_exception_count"/></p>
+        <ul><li t-foreach="s.proof.blocking_requirements" t-as="blocker" t-key="blocker_index" t-out="blocker"/></ul>
+        <div class="d-flex flex-wrap gap-2">
+          <button t-if="s.state === 'review'" class="btn btn-primary btn-lg" t-att-disabled="this.locked" t-on-click="() =&gt; this.workflow('complete_verification')">Complete Packing Verification</button>
+          <button t-if="s.state === 'verified' &amp;&amp; s.can_supervise" class="btn btn-outline-warning" t-att-disabled="this.locked || !this.state.reason" t-on-click="() =&gt; this.workflow('reopen_verification')">Reopen Verification</button>
+          <button t-if="s.can_manage &amp;&amp; ['packing', 'review'].includes(s.state)" class="btn btn-outline-secondary" t-att-disabled="this.locked || !this.state.reason" t-on-click="() =&gt; this.workflow('refresh_product_weights')">Refresh product weight snapshots</button>
+        </div><p class="text-muted mt-2">Packing verification does not complete the Inventory delivery. Delivery enforcement is not active in this phase.</p>
+      </section>
+      <section t-if="this.activeParcel" class="o_pps_card mb-3" aria-label="Parcel weight verification" data-testid="packing-weight">
+        <h2>Parcel weight · <t t-out="this.activeParcel.name"/></h2>
+        <p>Product weight: <t t-out="this.activeParcel.product_weight"/> kg · Packaging tare: <t t-out="this.activeParcel.tare"/> kg (<t t-out="this.activeParcel.tare_source"/>) · Expected total: <strong t-out="this.activeParcel.expected"/> kg</p>
+        <p t-if="this.activeParcel.missing_products.length" class="alert alert-warning">Missing Product Weight · Product IDs: <t t-out="this.activeParcel.missing_products.join(', ')"/></p>
+        <p>Actual: <t t-out="this.activeParcel.actual === null ? 'Not Measured' : this.activeParcel.actual + ' kg'"/> · Signed difference: <t t-out="this.activeParcel.difference"/> kg · Variance: <t t-out="this.activeParcel.variance"/>% · Tolerance: <t t-out="this.activeParcel.tolerance"/><t t-out="this.activeParcel.tolerance_unit"/></p>
+        <strong class="badge text-bg-light fs-6" t-out="({'not_required':'Not Required','unknown':'Missing Product Weight','unrecorded':'Not Measured','pending':'Invalidated','matched':'Passed','mismatch':'Weight Mismatch','exception_approved':'Exception Approved'})[this.activeParcel.weight_status]"/>
+        <form t-if="['packing','review'].includes(s.state)" t-on-submit.prevent="this.recordWeight" class="d-flex gap-2 mt-3 flex-wrap">
+          <label for="pps_weight">Manual parcel weight</label><input id="pps_weight" type="number" min="0" step="any" class="form-control w-auto" t-model="this.formModels.weight" t-att-disabled="this.locked"/>
+          <label for="pps_weight_unit">Unit</label><select id="pps_weight_unit" class="form-select w-auto" t-model="this.formModels.weightUnit"><option value="kg">kg</option><option value="g">g</option><option value="lb">lb</option></select>
+          <button class="btn btn-primary" t-att-disabled="this.locked || !this.state.weight">Record / Correct Measurement</button>
+          <button type="button" class="btn btn-outline-secondary" t-att-disabled="this.locked" t-on-click="this.recalculate">Recalculate</button>
+        </form>
+      </section>
+      <section t-if="this.activeParcel" class="o_pps_card mb-3" aria-label="Parcel photo evidence" data-testid="packing-photos">
+        <h2>Capture evidence · <t t-out="this.activeParcel.name"/></h2>
+        <div class="row g-3"><div t-foreach="s.photo_categories" t-as="category" t-key="category.key" class="col-md-4">
+          <div class="border rounded p-3 h-100"><h3 class="h5" t-out="category.name"/><p><t t-if="category.required">Required</t><t t-else="">Optional</t> · <t t-if="this.activeParcel.evidence.some(e =&gt; e.category === category.key)">Uploaded</t><t t-else="">Missing</t></p>
+            <t t-foreach="this.activeParcel.evidence.filter(e =&gt; e.category === category.key)" t-as="photo" t-key="photo.id">
+              <a t-att-href="'/web/content/' + photo.attachment" target="_blank" rel="noopener" aria-label="Preview photograph"><img t-att-src="'/web/image/gt.packing.evidence/' + photo.id + '/thumbnail'" alt="Packing photograph preview" width="160" loading="lazy" class="img-fluid rounded"/></a>
+              <small class="d-block"><t t-out="photo.time"/> · <t t-out="photo.by"/></small>
+            </t>
+          </div></div></div>
+        <div t-if="['packing','review'].includes(s.state)" class="mt-3">
+          <label for="pps_category">Evidence category</label><select id="pps_category" class="form-select mb-2" t-model="this.formModels.category"><option t-foreach="s.photo_categories" t-as="category" t-key="category.key" t-att-value="category.key" t-out="category.name"/></select>
+          <label for="pps_photo">Upload photograph (JPEG, PNG, WebP; 10 MiB maximum)</label><input id="pps_photo" type="file" accept="image/jpeg,image/png,image/webp" class="form-control" t-on-change="this.choosePhoto" t-att-disabled="this.locked"/>
+          <label for="pps_camera" class="mt-2">Camera capture where supported (use upload if unavailable)</label><input id="pps_camera" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" class="form-control" t-on-change="this.choosePhoto" t-att-disabled="this.locked"/>
+          <img t-if="this.state.preview" t-att-src="this.state.preview" alt="Selected photograph preview" class="img-fluid rounded my-2" style="max-height:240px"/>
+          <label for="pps_replace">Replace current photograph (requires correction reason)</label><select id="pps_replace" class="form-select" t-model="this.formModels.replaceId"><option value="">Add new photograph</option><option t-foreach="this.activeParcel.evidence" t-as="photo" t-key="photo.id" t-att-value="photo.id"><t t-out="photo.category"/> · <t t-out="photo.time"/></option></select>
+          <label for="pps_photo_notes">Optional notes</label><input id="pps_photo_notes" class="form-control" t-model="this.formModels.notes"/>
+          <button class="btn btn-primary mt-2" t-on-click="this.uploadPhoto" t-att-disabled="this.locked || !this.state.photo"><t t-if="this.state.busy">Processing…</t><t t-else="">Upload photograph</t></button>
+        </div>
+      </section>
+      <section class="o_pps_card mb-3" aria-label="Exception review" data-testid="packing-exceptions"><h2>Review exceptions</h2>
+        <div t-foreach="s.exceptions" t-as="exception" t-key="exception.id" class="border-bottom py-3">
+          <strong><t t-out="exception.type"/> · <t t-out="exception.parcel"/></strong><p><t t-out="exception.description"/></p><p><t t-out="exception.severity"/> · <strong t-out="exception.state"/></p>
+          <div t-if="['packing','review'].includes(s.state) &amp;&amp; ['open','under_review','rejected'].includes(exception.state)" class="d-flex flex-wrap gap-2">
+            <button t-if="exception.eligible" class="btn btn-outline-primary" t-att-disabled="this.locked || !this.state.reason" t-on-click="() =&gt; this.exceptionAction(exception,'request')">Request Exception Review</button>
+            <button t-if="s.can_manage &amp;&amp; exception.eligible" class="btn btn-warning" t-att-disabled="this.locked || !this.state.reason" t-on-click="() =&gt; this.exceptionAction(exception,'approve')">Approve specific exception</button>
+            <button t-if="s.can_manage &amp;&amp; exception.eligible" class="btn btn-outline-danger" t-att-disabled="this.locked || !this.state.reason" t-on-click="() =&gt; this.exceptionAction(exception,'reject')">Reject request</button>
+          </div><details t-if="exception.history.length"><summary>Review history</summary><p t-foreach="exception.history" t-as="decision" t-key="decision_index"><t t-out="decision.at"/> · <t t-out="decision.state"/> · <t t-out="decision.reason"/></p></details>
+        </div>
+      </section>
       <div class="o_pps_workspace">
         <div>
           <section class="o_pps_card mb-3">
