@@ -77,7 +77,8 @@ class Policy(models.Model):
         self.check_access('write')
         if self.filtered('delivery_enforcement') and any(name != 'name' for name in vals):
             raise ValidationError(_('An enforced policy cannot be weakened or deactivated. A controlled policy migration is required.'))
-        before = {p.id: p._snapshot() for p in self}
+        before = {p.id: dict(p._snapshot(), active=p.active, company_id=p.company_id.id,
+            operation_type_id=p.operation_type_id.id) for p in self}
         result = super().write(vals)
         for policy in self:
             self.env['gt.packing.policy.event']._record(policy, before[policy.id], policy._snapshot())
@@ -226,6 +227,12 @@ class Session(models.Model):
         picking = self.picking_id
         if self.state != 'verified' or self.company_id != picking.company_id:
             raise ValidationError(_('Delivery %s requires a verified packing session.', picking.name))
+        policy = self.env['gt.packing.policy'].search([('company_id', '=', picking.company_id.id),
+            ('operation_type_id', '=', picking.picking_type_id.id), ('delivery_enforcement', '=', True)], limit=1)
+        if policy and (self.policy_id != policy or
+                {k: v for k, v in (self.policy_snapshot or {}).items() if k != 'delivery_enforcement'} !=
+                {k: v for k, v in policy._snapshot().items() if k != 'delivery_enforcement'}):
+            raise ValidationError(_('Delivery %s: packing policy requirements changed. Create a new packing revision.', picking.name))
         readiness = self._readiness()
         if not readiness['ready']:
             raise ValidationError(_('Delivery %(delivery)s: %(requirements)s',
@@ -503,7 +510,7 @@ class Picking(models.Model):
         tracked = required.filtered(lambda p: p.state == 'done') if {'carrier_id', 'carrier_tracking_ref'} & vals.keys() else self.browse()
         if tracked:
             self.check_access('write')
-            if not self.env.user.has_group('gt_packing_proof_station.group_manager'):
+            if not self.env.su and not self.env.user.has_group('gt_packing_proof_station.group_manager'):
                 raise AccessError(_('Packing manager required to amend completed shipment tracking.'))
             tracked._packing_lock()
         before = {p.id: (p.carrier_tracking_ref or '', p.carrier_id.name or '') for p in tracked}
