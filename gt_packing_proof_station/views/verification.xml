@@ -13,8 +13,12 @@
         <button name="action_station" type="object" string="Open Packing Station"/>
         <button name="action_review" type="object" string="Review Specific Exception" class="btn-primary" invisible="not approval_eligible"/>
       </header></xpath>
-      <xpath expr="//field[@name='description']" position="after"><field name="approval_eligible"/><field name="category"/><field name="weight_id"/><field name="facts"/><field name="input_fingerprint"/><field name="review_history"/><field name="warehouse_id"/><field name="station_id"/></xpath>
+      <xpath expr="//field[@name='description']" position="after"><field name="picking_id"/><field name="customer_id"/><field name="approval_eligible"/><field name="category"/><field name="weight_id"/><field name="applied_policy"/><field name="facts"/><field name="input_fingerprint"/><field name="review_history"/><field name="warehouse_id"/><field name="station_id"/></xpath>
       <xpath expr="//form/sheet/group" position="before"><div class="alert alert-warning" role="alert">Identity, tracking, allocation and quantity failures cannot be approved. Correct their underlying facts. Approved weight or photo exceptions remain distinct from passed checks and collected evidence.</div></xpath>
+      <xpath expr="//form/sheet" position="inside"><notebook>
+        <page string="Parcel photographs"><field name="photo_ids"><list create="false" edit="false" delete="false"><field name="thumbnail" widget="image"/><field name="evidence_type"/><field name="filename"/><field name="uploaded_by"/><field name="uploaded_at"/><field name="content_checksum"/></list></field></page>
+        <page string="Scan history"><field name="scan_ids"><list create="false" edit="false" delete="false"><field name="scanned_at"/><field name="product_id"/><field name="lot_id"/><field name="quantity"/><field name="result"/><field name="result_reason"/></list></field></page>
+      </notebook></xpath>
     </field>
   </record>
   <record id="exception_proof_search" model="ir.ui.view">

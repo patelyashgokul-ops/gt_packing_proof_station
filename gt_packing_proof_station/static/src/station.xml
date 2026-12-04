@@ -53,7 +53,7 @@
         <p>Product weight: <t t-out="this.activeParcel.product_weight"/> kg · Packaging tare: <t t-out="this.activeParcel.tare"/> kg (<t t-out="this.activeParcel.tare_source"/>) · Expected total: <strong t-out="this.activeParcel.expected"/> kg</p>
         <p t-if="this.activeParcel.missing_products.length" class="alert alert-warning">Missing Product Weight · Product IDs: <t t-out="this.activeParcel.missing_products.join(', ')"/></p>
         <p>Actual: <t t-out="this.activeParcel.actual === null ? 'Not Measured' : this.activeParcel.actual + ' kg'"/> · Signed difference: <t t-out="this.activeParcel.difference"/> kg · Variance: <t t-out="this.activeParcel.variance"/>% · Tolerance: <t t-out="this.activeParcel.tolerance"/><t t-out="this.activeParcel.tolerance_unit"/></p>
-        <strong class="badge text-bg-light fs-6" t-out="({'not_required':'Not Required','unknown':'Missing Product Weight','unrecorded':'Not Measured','pending':'Invalidated','matched':'Passed','mismatch':'Weight Mismatch','approval_required':'Approval Required','exception_approved':'Exception Approved'})[this.activeParcel.weight_status]"/>
+        <strong class="badge text-bg-light fs-6" t-out="this.activeParcel.weight_status_label"/>
         <form t-if="['packing','review'].includes(s.state)" t-on-submit.prevent="this.recordWeight" class="d-flex gap-2 mt-3 flex-wrap">
           <label for="pps_weight">Manual parcel weight</label><input id="pps_weight" type="number" min="0" step="any" class="form-control w-auto" t-model="this.formModels.weight" t-att-disabled="this.locked"/>
           <label for="pps_weight_unit">Unit</label><select id="pps_weight_unit" class="form-select w-auto" t-model="this.formModels.weightUnit"><option value="kg">kg</option><option value="g">g</option><option value="lb">lb</option></select>
@@ -66,6 +66,7 @@
         <h2>Capture evidence · <t t-out="this.activeParcel.name"/></h2>
         <div class="row g-3"><div t-foreach="s.photo_categories" t-as="category" t-key="category.key" class="col-md-4">
           <div class="border rounded p-3 h-100"><h3 class="h5" t-out="category.name"/><p><t t-if="category.required">Required</t><t t-else="">Optional</t> · <t t-if="this.activeParcel.evidence.some(e =&gt; e.category === category.key)">Uploaded</t><t t-else="">Missing</t></p>
+            <p t-if="s.exceptions.some(e =&gt; e.parcel_id === this.activeParcel.id &amp;&amp; e.category === category.key &amp;&amp; e.approved_current)" class="text-warning">Missing evidence · Exception Approved</p>
             <t t-foreach="this.activeParcel.evidence.filter(e =&gt; e.category === category.key)" t-as="photo" t-key="photo.id">
               <a t-att-href="'/web/content/' + photo.attachment" target="_blank" rel="noopener" aria-label="Preview photograph"><img t-att-src="'/web/image/gt.packing.evidence/' + photo.id + '/thumbnail'" alt="Packing photograph preview" width="160" loading="lazy" class="img-fluid rounded"/></a>
               <small class="d-block"><t t-out="photo.time"/> · <t t-out="photo.by"/></small>

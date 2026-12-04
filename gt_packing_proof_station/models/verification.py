@@ -165,6 +165,11 @@ class ExceptionRecord(models.Model):
     operator_id = fields.Many2one(related='session_id.operator_id', store=True)
     approval_eligible = fields.Boolean(compute='_eligible')
     activity_id = fields.Many2one('mail.activity', ondelete='set null')
+    picking_id = fields.Many2one(related='session_id.picking_id')
+    customer_id = fields.Many2one(related='session_id.picking_id.partner_id')
+    applied_policy = fields.Json(related='session_id.policy_snapshot')
+    photo_ids = fields.One2many(related='parcel_id.evidence_ids')
+    scan_ids = fields.One2many(related='session_id.scan_ids')
 
     def action_review(self):
         self.ensure_one()
@@ -202,6 +207,7 @@ class Session(models.Model):
     verified_at = fields.Datetime()
     verified_by = fields.Many2one('res.users', ondelete='restrict')
     final_fingerprint = fields.Char()
+    scan_ids = fields.One2many('gt.packing.scan', 'session_id')
 
     def parcel_action(self, action, parcel_id=False, reference=''):
         result = super().parcel_action(action, parcel_id, reference)
@@ -525,7 +531,7 @@ class Session(models.Model):
             self.picking_id.message_post(body=_('Packing exception %s: %s', state, reason), subtype_xmlid='mail.mt_note')
 
     def _review_activity(self, exception):
-        if exception.activity_id.exists():
+        if exception.activity_id.exists() and not exception.activity_id.date_done:
             return
         managers = self.station_id.authorized_user_ids.filtered(lambda u: u.active and
             self.company_id in u.company_ids and u.has_group('gt_packing_proof_station.group_manager') and
@@ -679,9 +685,17 @@ class Session(models.Model):
                         4 if data['proof']['missing_photo_categories'] else 5)
         data['can_manage'] = self.env.user.has_group('gt_packing_proof_station.group_manager')
         data['can_override_tare'] = data['can_supervise'] and bool((self.policy_snapshot or {}).get('allow_manual_tare_override'))
-        data['photo_categories'] = [{'key': c, 'name': c.replace('_', ' ').title(),
+        requirements = self._proof_requirements()
+        current_fingerprints = {fingerprint(facts) for code, parcel, category, facts, description in requirements}
+        approved_ids = set(self.exception_ids.filtered(lambda e: self._valid_approval(e) and
+            e.input_fingerprint in current_fingerprints).ids)
+        labels = dict(self.env['gt.packing.parcel']._fields['weight_status']._description_selection(self.env))
+        category_labels = {'open_box': _('Open Box'), 'sealed_parcel': _('Sealed Parcel'),
+                           'shipping_label': _('Shipping Label'), 'damage': _('Damage'), 'other': _('Other')}
+        data['photo_categories'] = [{'key': c, 'name': category_labels[c],
             'required': bool((self.policy_snapshot or {}).get('require_%s_photo' % c))} for c in CATEGORIES]
         data['exceptions'] = [{'id': e.id, 'type': e.exception_type, 'parcel': e.parcel_id.parcel_reference or '',
+            'parcel_id': e.parcel_id.id, 'category': e.category, 'approved_current': e.id in approved_ids,
             'description': e.description, 'severity': e.severity, 'state': e.state, 'eligible': e.approval_eligible,
             'fingerprint': e.input_fingerprint, 'history': e.review_history or []}
             for e in self.exception_ids.sorted('id', reverse=True)[:60]]
@@ -694,8 +708,7 @@ class Session(models.Model):
                 status = 'unknown' if missing else ('unrecorded' if not weight else
                     ('pending' if not self._weight_current(parcel) else 'matched' if weight.outcome == 'passed' else 'mismatch'))
                 approved = self.exception_ids.filtered(lambda e: e.parcel_id == parcel and e.exception_type in
-                    ('weight_mismatch', 'missing_product_weight') and self._valid_approval(e) and
-                    any(e.input_fingerprint == fingerprint(f) for c, p, cat, f, d in self._proof_requirements() if p == parcel and c == e.exception_type))
+                    ('weight_mismatch', 'missing_product_weight') and e.id in approved_ids)
                 if approved:
                     status = 'exception_approved'
                 elif self.exception_ids.filtered(lambda e: e.parcel_id == parcel and e.state == 'under_review' and
@@ -707,7 +720,7 @@ class Session(models.Model):
                 difference=weight.difference_kg if weight else None, variance=weight.variance_percent if weight else None,
                 tolerance=(self.policy_snapshot or {}).get('weight_tolerance_percent' if (self.policy_snapshot or {}).get('weight_tolerance_mode') == 'percentage' else 'weight_tolerance_kg', 0),
                 tolerance_unit='%' if (self.policy_snapshot or {}).get('weight_tolerance_mode') == 'percentage' else 'kg',
-                weight_status=status, evidence=[{'id': e.id, 'category': e.evidence_type,
+                weight_status=status, weight_status_label=labels[status], evidence=[{'id': e.id, 'category': e.evidence_type,
                     'time': fields.Datetime.to_string(e.uploaded_at), 'by': e.uploaded_by.display_name,
                     'attachment': e.attachment_id.id} for e in parcel.evidence_ids.filtered('active').sorted('id', reverse=True)[:30]])
         return data

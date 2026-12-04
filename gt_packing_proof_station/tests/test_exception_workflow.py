@@ -17,7 +17,7 @@ class TestExceptionWorkflow(ProofCase):
         self.assertEqual(exception.activity_id, activity)
         self.measure(2.2, reason='Correct manually entered measurement')
         self.assertEqual(exception.state, 'resolved')
-        self.assertFalse(activity.exists())
+        self.assertTrue(activity.date_done)
     def test_T48_T51_deduplication(self):
         self.measure(1)
         original = self.exception('weight_mismatch')
