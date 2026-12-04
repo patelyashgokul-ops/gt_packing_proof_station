@@ -620,13 +620,13 @@ class Session(models.Model):
                 blockers.append('%s: %s' % (parcel.parcel_reference, description))
                 if category:
                     photos.append({'parcel': parcel.id, 'category': category})
+                elif code in ('weight_mismatch', 'missing_product_weight'):
+                    weights.append(parcel.id)
         for parcel in self.parcel_ids.filtered(lambda p: any(a.quantity > 0 for a in p.allocation_ids)):
             if (self.policy_snapshot or {}).get('require_weight_check'):
                 if not self._weight_current(parcel):
                     message = _('%s: record or reevaluate parcel weight.', parcel.parcel_reference)
                     blockers.append(message)
-                    weights.append(parcel.id)
-                elif parcel.current_weight_id.outcome != 'passed':
                     weights.append(parcel.id)
             for evidence in parcel.evidence_ids.filtered('active'):
                 # Immutable private ownership; checksum was verified at ingestion, no full image read on every poll.
@@ -636,7 +636,7 @@ class Session(models.Model):
                     blockers.append(_('Invalid private evidence ownership.'))
         hard = self.exception_ids.filtered(lambda e: e.exception_type not in SOFT and e.state in ('open', 'under_review', 'rejected'))
         blockers.extend(hard.mapped('description'))
-        return {'ready': not blockers, 'blocking_requirements': blockers, 'outstanding_weight_checks': weights,
+        return {'ready': not blockers, 'blocking_requirements': blockers, 'outstanding_weight_checks': sorted(set(weights)),
                 'missing_photo_categories': photos, 'open_exceptions': [e.id for e in self.exception_ids if e.id in current and not self._valid_approval(e)],
                 'approved_exception_count': sum(self._valid_approval(e) for e in self.exception_ids if e.id in current),
                 'invalidated_approvals': self.exception_ids.filtered(lambda e: e.approved_at and e.state in ('resolved', 'superseded')).ids,
@@ -751,8 +751,16 @@ class ExceptionDecision(models.TransientModel):
     _description = 'Controlled packing exception decision'
     exception_id = fields.Many2one('gt.packing.exception', required=True)
     expected_fingerprint = fields.Char(required=True)
-    decision = fields.Selection([('request', 'Request review'), ('return', 'Return for correction'),
-        ('approve', 'Approve specific exception'), ('reject', 'Reject request')], required=True, default='request')
+    @api.model
+    def _decision_options(self):
+        choices = [('request', _('Request review'))]
+        if self.env.user.has_group('gt_packing_proof_station.group_supervisor'):
+            choices.append(('return', _('Return for correction')))
+        if self.env.user.has_group('gt_packing_proof_station.group_manager'):
+            choices += [('approve', _('Approve specific exception')), ('reject', _('Reject request'))]
+        return choices
+
+    decision = fields.Selection(selection='_decision_options', required=True, default='request')
     reason = fields.Text(required=True)
 
     def action_apply(self):
