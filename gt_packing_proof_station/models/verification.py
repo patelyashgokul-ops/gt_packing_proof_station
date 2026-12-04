@@ -597,6 +597,7 @@ class Session(models.Model):
 
     def _readiness(self):
         blockers, weights, photos = [], [], []
+        self.parcel_ids.evidence_ids.filtered('active').attachment_id.check_access('read')
         stale = not self._current()
         if stale:
             blockers.append(_('Delivery snapshot is stale. Revise the session and rescan.'))
@@ -630,7 +631,6 @@ class Session(models.Model):
             for evidence in parcel.evidence_ids.filtered('active'):
                 # Immutable private ownership; checksum was verified at ingestion, no full image read on every poll.
                 attachment = evidence.attachment_id
-                attachment.check_access('read')
                 if (not evidence.byte_size or attachment.res_model != 'gt.packing.evidence' or attachment.res_id != evidence.id
                         or attachment.public or attachment.access_token or attachment.company_id != self.company_id):
                     blockers.append(_('Invalid private evidence ownership.'))
