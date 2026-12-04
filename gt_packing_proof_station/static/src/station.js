@@ -16,11 +16,11 @@ export class PackingStation extends Component {
         this.state = proxy({ stations: [], station: "", query: "", results: [], session: null,
             parcel: "", barcode: "", lot: "", quantity: 1, busy: false, message: "", success: false,
             pending: null, parcelName: "", reason: "", destination: "", manualProduct: "",
-            weight: "", weightUnit: "kg", category: "open_box", photo: null, preview: "", notes: "", replaceId: "" });
+            weight: "", weightUnit: "kg", tare: "", category: "open_box", photo: null, preview: "", notes: "", replaceId: "" });
         // OWL 3 t-model binds writable signals, while the ledger view uses a reactive proxy.
         this.formModels = Object.fromEntries([
             "station", "query", "parcel", "barcode", "lot", "quantity", "parcelName", "reason",
-            "destination", "manualProduct", "weight", "weightUnit", "category", "notes", "replaceId",
+            "destination", "manualProduct", "weight", "weightUnit", "tare", "category", "notes", "replaceId",
         ].map((name) => [name, computed(() => this.state[name], {
             set: (value) => { this.state[name] = value; },
         })]));
@@ -177,6 +177,10 @@ export class PackingStation extends Component {
     }
     async recalculate() {
         await this.run(async () => this.setSession(await this.call("recalculate_weight", [Number(this.state.parcel)])));
+    }
+    async overrideTare() {
+        await this.run(async () => this.setSession(await this.call("set_tare",
+            [Number(this.state.parcel), this.state.tare, this.state.reason])));
     }
     async choosePhoto(event) {
         const file = event.target.files?.[0];

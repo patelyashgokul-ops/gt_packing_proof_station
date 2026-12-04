@@ -33,7 +33,7 @@ class TestExceptionWorkflow(ProofCase):
         self.assertEqual(exception.state, 'under_review')
         self.session.with_user(self.manager).exception_action(exception.id, 'return', 'Please verify scale entry')
         self.assertEqual(exception.state, 'open')
-        self.session.with_user(self.manager).exception_action(exception.id, 'reject', 'Correct measurement before shipment')
+        self.session.with_user(self.manager).exception_action(exception.id, 'reject', 'Correct measurement before shipment', exception.input_fingerprint)
         self.assertEqual(exception.state, 'rejected')
         self.assertEqual(len(exception.review_history), 3)
         with self.assertRaises(AccessError):

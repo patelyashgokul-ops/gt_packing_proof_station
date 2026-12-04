@@ -60,6 +60,7 @@
           <button class="btn btn-primary" t-att-disabled="this.locked || !this.state.weight">Record / Correct Measurement</button>
           <button type="button" class="btn btn-outline-secondary" t-att-disabled="this.locked" t-on-click="this.recalculate">Recalculate</button>
         </form>
+        <div t-if="s.can_override_tare &amp;&amp; ['packing','review'].includes(s.state)" class="d-flex gap-2 mt-2 flex-wrap"><label for="pps_tare">Correct packaging tare (kg)</label><input id="pps_tare" class="form-control w-auto" type="number" min="0" step="any" t-model="this.formModels.tare"/><button class="btn btn-outline-warning" t-on-click="this.overrideTare" t-att-disabled="this.locked || !this.state.reason || this.state.tare === ''">Override tare with reason</button></div>
       </section>
       <section t-if="this.activeParcel" class="o_pps_card mb-3" aria-label="Parcel photo evidence" data-testid="packing-photos">
         <h2>Capture evidence · <t t-out="this.activeParcel.name"/></h2>

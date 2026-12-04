@@ -350,11 +350,15 @@ class Session(models.Model):
             raise AccessError(_('Manager required to refresh product weight snapshots.'))
         if len(str(reason).strip()) < 5:
             raise ValidationError(_('A meaningful weight refresh reason is required.'))
+        affected = self.env['gt.packing.parcel']
         for line in self.line_ids:
             new = self._product_weight(line.product_id, line.product_uom_id)
+            if {k: v for k, v in new.items() if k != 'at'} == {k: v for k, v in (line.weight_snapshot or {}).items() if k != 'at'}:
+                continue
             update(line, {'weight_snapshot_history': [*(line.weight_snapshot_history or []),
                 {'snapshot': line.weight_snapshot, 'reason': reason, 'actor': self.env.uid}], 'weight_snapshot': new})
-        self._invalidate_parcels(self.parcel_ids, reason)
+            affected |= line.allocation_ids.parcel_id
+        self._invalidate_parcels(affected, reason)
         self._audit('refresh_product_weights', reason)
         return self.station_state()
 
@@ -659,6 +663,7 @@ class Session(models.Model):
         data = super().station_state()
         data['proof'] = self._readiness()
         data['can_manage'] = self.env.user.has_group('gt_packing_proof_station.group_manager')
+        data['can_override_tare'] = data['can_supervise'] and bool((self.policy_snapshot or {}).get('allow_manual_tare_override'))
         data['photo_categories'] = [{'key': c, 'name': c.replace('_', ' ').title(),
             'required': bool((self.policy_snapshot or {}).get('require_%s_photo' % c))} for c in CATEGORIES]
         data['exceptions'] = [{'id': e.id, 'type': e.exception_type, 'parcel': e.parcel_id.parcel_reference or '',
