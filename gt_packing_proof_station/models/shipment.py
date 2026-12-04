@@ -232,7 +232,8 @@ class Session(models.Model):
         return facts
 
     def _audit(self, action, reason='', details=None):
-        super()._audit(action, reason, details)
+        if action not in ('scan_recorded', 'weight_recorded', 'photo_uploaded', 'exception_detected'):
+            super()._audit(action, reason, details)
         category = ('weight' if any(k in action for k in ('weight', 'tare')) else
             'photo' if 'photo' in action else 'approval' if 'approv' in action else
             'exception' if any(k in action for k in ('exception', 'decision')) else
@@ -244,6 +245,9 @@ class Session(models.Model):
         insert(self.env, 'gt.packing.audit.event', {'session_id': self.id, 'event_type': action,
             'category': category, 'actor_id': self.env.uid, 'event_timestamp': fields.Datetime.now(),
             'event_sequence': (last.event_sequence or 0) + 1, 'reason': reason,
+            'parcel_id': (details or {}).get('parcel_id') or False,
+            'related_record_reference': ('%s,%s' % (details['record_model'], details['record_id']))
+                if details and details.get('record_model') else False,
             'result': 'rejected' if (details or {}).get('result') == 'rejected' else 'success',
             'new_values': details or {}})
 
