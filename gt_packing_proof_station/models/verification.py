@@ -223,6 +223,8 @@ class Session(models.Model):
             product = self.env['product.product'].browse(value['product_id'])
             uom = self.env['uom.uom'].browse(value['product_uom_id'])
             value['weight_snapshot'] = self._product_weight(product, uom)
+            value['unit_weight_snapshot'] = value['weight_snapshot']['unit_kg']
+            value['weight_known'] = not value['weight_snapshot']['missing']
         return values
 
     def _product_weight(self, product, uom):
@@ -375,7 +377,8 @@ class Session(models.Model):
             if {k: v for k, v in new.items() if k != 'at'} == {k: v for k, v in (line.weight_snapshot or {}).items() if k != 'at'}:
                 continue
             update(line, {'weight_snapshot_history': [*(line.weight_snapshot_history or []),
-                {'snapshot': line.weight_snapshot, 'reason': reason, 'actor': self.env.uid}], 'weight_snapshot': new})
+                {'snapshot': line.weight_snapshot, 'reason': reason, 'actor': self.env.uid}], 'weight_snapshot': new,
+                'unit_weight_snapshot': new['unit_kg'], 'weight_known': not new['missing']})
             affected |= line.allocation_ids.parcel_id
         self._invalidate_parcels(affected, reason)
         self._audit('refresh_product_weights', reason)

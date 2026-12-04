@@ -11,6 +11,8 @@ class TestWeightCalculation(ProofCase):
         self.assertEqual(weight.product_weight_kg, 2)
         self.assertEqual(weight.tare_weight_kg, .2)
         self.assertEqual(weight.expected_weight_kg, 2.2)
+        self.assertTrue(self.session.line_ids.weight_known)
+        self.assertEqual(self.session.line_ids.unit_weight_snapshot, 1)
 
     def test_T04_quantity_conversion(self):
         unit = self.products[0].uom_id
