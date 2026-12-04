@@ -17,6 +17,10 @@ class TestAuditEvents(CompletionCase):
         self.assertEqual(events.mapped('event_sequence'), list(range(1, len(events) + 1)))
         self.assertIn('rejected', events.mapped('result'))
         self.assertIn('delivery_completed', events.mapped('event_type'))
+        self.assertIn('scan_accepted', events.mapped('event_type'))
+        self.assertIn('scan_rejected', events.mapped('event_type'))
+        self.assertIn('parcel_allocation_changed', events.mapped('event_type'))
+        self.assertTrue(events.filtered(lambda e: e.event_type == 'scan_accepted').product_id)
         with self.assertRaises(AccessError):
             events[:1].write({'reason': 'Altered'})
         with self.assertRaises(AccessError):

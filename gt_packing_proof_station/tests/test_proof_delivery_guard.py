@@ -8,6 +8,49 @@ from ..models.foundation import fingerprint
 
 @tagged('post_install', '-at_install', 'phase4')
 class TestProofDeliveryGuard(ProofCase):
+    def test_T23_populated_approval_and_photo_do_not_satisfy_backorder(self):
+        from odoo.exceptions import AccessError
+        self.move.product_uom_qty = 3
+        self.session.with_user(self.manager).cancel_session('Preserve old revision before partial shipment setup')
+        self.session = self.service.browse(self.service.start_packing(self.picking.id, self.station.id)['id'])
+        self.session.parcel_action('create', reference='Partial shipment parcel')
+        self.box = self.session.parcel_ids
+        self.scan()
+        self.scan()
+        self.session.review_items()
+        self.measure(1.8)
+        self.photo('other')
+        exception = self.exception('weight_mismatch')
+        self.session.with_user(self.manager).exception_action(exception.id, 'approve',
+            'Specific partial-shipment variance independently accepted', exception.input_fingerprint)
+        self.session.complete_verification()
+        action = self.picking.button_validate()
+        self.env['stock.backorder.confirmation'].with_context(action['context']).create({}).process()
+        original = self.session.shipment_snapshot_ids
+        photo = self.box.evidence_ids
+        self.assertEqual(original.approved_exception_count, 1)
+        backorder = self.picking.backorder_ids
+        backorder.move_ids.quantity = 1
+        self.session = self.service.browse(self.service.start_packing(backorder.id, self.station.id)['id'])
+        self.assertFalse(self.session.parcel_ids)
+        self.assertFalse(self.session.exception_ids)
+        with self.assertRaises(AccessError):
+            self.session.exception_action(exception.id, 'approve', 'Cannot reuse original shipment approval', exception.input_fingerprint)
+        with self.assertRaises(AccessError):
+            photo.write({'session_id': self.session.id})
+        self.session.parcel_action('create', reference='Backorder parcel')
+        self.box = self.session.parcel_ids
+        self.scan()
+        self.session.review_items()
+        self.assertIn('verification_error', self.session.complete_verification())
+        self.measure(1.2)
+        self.session.complete_verification()
+        backorder.with_context(skip_backorder=True).button_validate()
+        self.assertEqual(self.session.state, 'completed')
+        self.assertFalse(self.session.shipment_snapshot_ids.content['exceptions'])
+        self.assertFalse(self.session.shipment_snapshot_ids.content['evidence'])
+        self.assertEqual(exception.state, 'approved')
+
     def setUp(self):
         super().setUp()
         self.release = patch.object(type(self.policy), '_enforcement_release_ready', return_value=True)
@@ -46,6 +89,8 @@ class TestProofDeliveryGuard(ProofCase):
         exception = self.exception('weight_mismatch')
         self.session.with_user(self.manager).exception_action(exception.id, 'approve', 'Specific variance independently accepted', exception.input_fingerprint)
         self.measure(1.7, reason='New measurement supersedes approved value')
+        self.assertIn('approval_invalidated', self.session.audit_event_ids.mapped('event_type'))
+        self.assertIn('weight_corrected', self.session.audit_event_ids.mapped('event_type'))
         self.force_verified_fixture()
         with self.assertRaises(ValidationError):
             self.picking.with_context(skip_backorder=True).button_validate()
