@@ -1,4 +1,5 @@
 from odoo.tests import tagged
+from unittest.mock import patch
 from odoo.exceptions import AccessError, ValidationError
 from .completion_common import CompletionCase
 
@@ -107,6 +108,13 @@ class TestDeliveryGuard(CompletionCase):
         self.release.stop()
         policy = self.policy.copy({'operation_type_id': self.operation.copy({'name': 'Gate test'}).id,
             'delivery_enforcement': False})
-        with self.assertRaisesRegex(ValidationError, 'acceptance'):
+        with patch.object(type(policy), '_enforcement_release_ready', return_value=False), self.assertRaisesRegex(ValidationError, 'acceptance'):
+            policy.write({'delivery_enforcement': True})
+        self.assertFalse(policy.delivery_enforcement)
+
+    def test_invalid_activation_is_atomic(self):
+        policy = self.policy.copy({'operation_type_id': self.operation.copy({'name': 'Unsupported activation'}).id,
+            'delivery_enforcement': False, 'require_item_verification': False})
+        with self.assertRaises(ValidationError):
             policy.write({'delivery_enforcement': True})
         self.assertFalse(policy.delivery_enforcement)

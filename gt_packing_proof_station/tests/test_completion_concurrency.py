@@ -90,7 +90,7 @@ class TestCompletionConcurrency(unittest.TestCase):
             policy_service = env['gt.packing.policy']
             with patch.object(type(policy_service), '_enforcement_release_ready', return_value=True):
                 policy = policy_service.create({'name': 'Acceptance only', 'operation_type_id': operation.id,
-                    'active': True, 'delivery_enforcement': True, 'require_weight_check': kind == 'approval',
+                    'active': True, 'delivery_enforcement': True, 'require_weight_check': kind in ('approval', 'master_weight'),
                     'allow_weight_exception_approval': kind == 'approval'})
             update(session, {'policy_id': policy.id, 'policy_snapshot': policy._snapshot()})
             facts = session._delivery_facts()
@@ -103,6 +103,8 @@ class TestCompletionConcurrency(unittest.TestCase):
                 session.upload_photo(fixture['parcel'], 'other', base64.b64encode(sample.getvalue()).decode(),
                     'GENERATED-race-fixture.png', 'image/png', notes='Generated sample; not genuine shipment evidence')
             session.review_items()
+            if kind == 'master_weight':
+                session.record_weight(fixture['parcel'], 1)
             if kind == 'approval':
                 session.record_weight(fixture['parcel'], .8)
                 exception = session.exception_ids.filtered(lambda e: e.exception_type == 'weight_mismatch' and e.state == 'open')
@@ -141,6 +143,8 @@ class TestCompletionConcurrency(unittest.TestCase):
                                     env['stock.move.line'].browse(fixture['detail']).quantity = 2
                                 elif kind == 'serial':
                                     env['stock.move.line'].browse(fixture['detail']).lot_id = fixture['substitute']
+                                elif kind == 'master_weight':
+                                    session.line_ids.product_id.sudo().write({'weight': 2})
                                 elif kind == 'policy':
                                     session.policy_id.revise_requirements({'require_shipping_label_photo': True},
                                         'Concurrent policy revision adds label verification')
@@ -194,6 +198,8 @@ class TestCompletionConcurrency(unittest.TestCase):
                     assert session.parcel_ids.evidence_ids.filtered('active').id == fixture['photo']
                 if kind == 'approval':
                     assert len(snapshots.content['exceptions']) == 1
+                if kind == 'master_weight':
+                    assert snapshots.content['parcels'][0]['expected_kg'] == 1
             else:
                 assert session.state != 'completed' and not snapshots
             if kind == 'duplicate':
@@ -234,3 +240,6 @@ class TestCompletionConcurrency(unittest.TestCase):
 
     def test_activation_catches_new_picking(self):
         self.activation_race(new_picking=True)
+
+    def test_product_weight_change_completion(self):
+        self.race('master_weight')
