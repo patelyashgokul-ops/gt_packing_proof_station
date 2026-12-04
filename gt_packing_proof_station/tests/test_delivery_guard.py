@@ -5,6 +5,19 @@ from .completion_common import CompletionCase
 
 @tagged('post_install', '-at_install', 'phase4')
 class TestDeliveryGuard(CompletionCase):
+    def test_reclassification_cannot_disable_guard(self):
+        self.picking.picking_type_id = self.warehouse.int_type_id
+        with self.assertRaisesRegex(ValidationError, 'scope changed|unsupported'):
+            self.picking.with_context(skip_backorder=True).button_validate()
+
+    def test_enforcement_scope_cannot_be_forged(self):
+        with self.assertRaises(AccessError):
+            self.picking.with_user(self.operator).write({'packing_enforcement_policy_id': False})
+
+    def test_cancel_state_write_cannot_bypass(self):
+        with self.assertRaises(AccessError):
+            self.picking.write({'state': 'cancel'})
+
     def test_T06_T32_missing_reversed_quantity(self):
         from odoo import fields
         from ..models.workflow import update

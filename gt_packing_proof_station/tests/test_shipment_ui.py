@@ -43,7 +43,7 @@ class TestShipmentUi(CompletionCase, HttpCase):
         self.complete()
         snapshot = self.session.shipment_snapshot_ids
         action = self.env.ref('gt_packing_proof_station.action_packed_shipments').id
-        self.env['ir.config_parameter'].sudo().set_param('report.url', self.base_url())
+        self.env['ir.config_parameter'].sudo().set_str('report.url', self.base_url())
         self.browser_js('/odoo/action-%s/%s' % (action, snapshot.id), self._wait + """
             (async()=>{
                 await until(()=>document.querySelector('button[name="action_final_report"]'));

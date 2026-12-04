@@ -86,7 +86,16 @@ class Policy(models.Model):
         result = super().write(vals)
         for policy in self:
             self.env['gt.packing.policy.event']._record(policy, before[policy.id], policy._snapshot())
+            if policy.delivery_enforcement:
+                policy._stamp_open_deliveries()
         return result
+
+    def _stamp_open_deliveries(self):
+        self.ensure_one()
+        pickings = self.env['stock.picking'].search([('company_id', '=', self.company_id.id),
+            ('picking_type_id', '=', self.operation_type_id.id), ('state', 'not in', ['done', 'cancel'])], order='id')
+        pickings._packing_lock()
+        super(Picking, pickings).write({'packing_enforcement_policy_id': self.id})
 
     def revise_requirements(self, changes, reason):
         self.ensure_one()
@@ -114,6 +123,8 @@ class Policy(models.Model):
         records = super().create(vals_list)
         for policy in records:
             self.env['gt.packing.policy.event']._record(policy, {}, policy._snapshot())
+            if policy.delivery_enforcement:
+                policy._stamp_open_deliveries()
         return records
 
 
@@ -506,6 +517,8 @@ class Evidence(models.Model):
 
 class Picking(models.Model):
     _inherit = 'stock.picking'
+    packing_enforcement_policy_id = fields.Many2one('gt.packing.policy', copy=False, readonly=True, ondelete='restrict', index=True,
+        groups='gt_packing_proof_station.group_manager')
     packing_enforced = fields.Boolean(compute='_packing_completion_info', groups='gt_packing_proof_station.group_operator')
     packing_completed_snapshot_ids = fields.One2many('gt.packing.shipment.snapshot', 'picking_id', copy=False,
         groups='gt_packing_proof_station.group_operator')
@@ -553,17 +566,19 @@ class Picking(models.Model):
         return self.env.ref('gt_packing_proof_station.action_packing_station').read()[0]
 
     def _packing_required(self):
-        eligible = self.filtered(lambda p: p.picking_type_id.code == 'outgoing' and p.state != 'cancel')
+        # Keep an original enforced session sticky even if somebody reclassifies
+        # its picking type/company. Reclassification must not become a bypass.
+        eligible = self.filtered(lambda p: p.picking_type_id.code == 'outgoing' or p.sudo().packing_enforcement_policy_id)
         if not eligible:
             return self.browse()
         policies = self.env['gt.packing.policy'].sudo().search([
             ('company_id', 'in', eligible.company_id.ids),
             ('operation_type_id', 'in', eligible.picking_type_id.ids), ('delivery_enforcement', '=', True)])
         scopes = {(p.company_id.id, p.operation_type_id.id) for p in policies}
-        sessions = self.env['gt.packing.session'].sudo().search([
-            ('picking_id', 'in', eligible.ids), ('state', 'not in', ['cancelled', 'superseded'])])
+        sessions = self.env['gt.packing.session'].sudo().search([('picking_id', 'in', eligible.ids)])
         sticky = set(s.picking_id.id for s in sessions if (s.policy_snapshot or {}).get('delivery_enforcement'))
-        return eligible.filtered(lambda p: (p.company_id.id, p.picking_type_id.id) in scopes or p.id in sticky)
+        stamped = set(eligible.sudo().filtered('packing_enforcement_policy_id').ids)
+        return eligible.filtered(lambda p: (p.company_id.id, p.picking_type_id.id) in scopes or p.id in sticky or p.id in stamped)
 
     def _packing_lock(self):
         self.check_access('write')
@@ -586,7 +601,10 @@ class Picking(models.Model):
             self.env['gt.packing.policy'].invalidate_model()
         result = []
         for picking in required:
-            if (not picking.picking_type_id.warehouse_id or picking.location_id.usage != 'internal'
+            stamped = picking.sudo().packing_enforcement_policy_id
+            if stamped and (stamped.company_id != picking.company_id or stamped.operation_type_id != picking.picking_type_id):
+                raise ValidationError(_('Delivery %s: original packing enforcement scope changed. Restore the covered warehouse operation.', picking.name))
+            if (picking.picking_type_id.code != 'outgoing' or not picking.picking_type_id.warehouse_id or picking.location_id.usage != 'internal'
                     or picking.location_dest_id.usage != 'customer'
                     or any(m.location_id.usage != 'internal' or m.location_dest_id.usage != 'customer' for m in picking.move_ids)):
                 raise ValidationError(_('Delivery %s uses an unsupported packing stock workflow.', picking.name))
@@ -604,9 +622,11 @@ class Picking(models.Model):
         return super()._action_done()
 
     def write(self, vals):
+        if 'packing_enforcement_policy_id' in vals:
+            raise AccessError(_('Packing enforcement scope is assigned by the server.'))
         required = self._packing_required() if self else self
-        if vals.get('state') == 'done' and any(not trusted(p) for p in required):
-            raise AccessError(_('Use standard stock completion to complete a packing delivery.'))
+        if 'state' in vals and any(not trusted(p) for p in required):
+            raise AccessError(_('Use standard stock lifecycle actions for a packing delivery.'))
         tracked = required.filtered(lambda p: p.state == 'done') if {'carrier_id', 'carrier_tracking_ref'} & vals.keys() else self.browse()
         if tracked:
             self.check_access('write')
@@ -630,7 +650,16 @@ class Picking(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        if any('packing_enforcement_policy_id' in vals for vals in vals_list):
+            raise AccessError(_('Packing enforcement scope is assigned by the server.'))
         records = super().create(vals_list)
+        policies = self.env['gt.packing.policy'].sudo().search([
+            ('company_id', 'in', records.company_id.ids), ('operation_type_id', 'in', records.picking_type_id.ids),
+            ('delivery_enforcement', '=', True)])
+        for policy in policies:
+            scoped = records.filtered(lambda p: p.company_id == policy.company_id and p.picking_type_id == policy.operation_type_id)
+            if scoped:
+                super(Picking, scoped).write({'packing_enforcement_policy_id': policy.id})
         if any(p.state == 'done' and not trusted(p) for p in records._packing_required()):
             raise AccessError(_('Importing a completed state cannot bypass packing verification.'))
         return records
@@ -653,6 +682,8 @@ class Move(models.Model):
 
     def _action_done(self, cancel_backorder=False):
         pickings = self.picking_id.filtered(lambda p: not trusted(p))
+        if pickings._packing_required().filtered(lambda p: p.state == 'cancel'):
+            raise ValidationError(_('A cancelled packing delivery cannot be completed.'))
         guarded = pickings._packing_required().filtered(lambda p: p.state not in ('done', 'cancel'))
         with self.env.cr.savepoint():
             checks = guarded._packing_precheck()

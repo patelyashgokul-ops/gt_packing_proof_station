@@ -21,7 +21,7 @@ class TestEvidenceReport(CompletionCase, HttpCase):
     def test_T55_actual_pdf(self):
         self.verify()
         snapshot = self.complete()
-        self.env['ir.config_parameter'].sudo().set_param('report.url', self.base_url())
+        self.env['ir.config_parameter'].sudo().set_str('report.url', self.base_url())
         started = time.perf_counter()
         pdf, kind = self.env['ir.actions.report'].with_context(force_report_rendering=True)._render_qweb_pdf(
             'gt_packing_proof_station.report_final', snapshot.ids)

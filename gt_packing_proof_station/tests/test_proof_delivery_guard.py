@@ -29,7 +29,7 @@ class TestProofDeliveryGuard(ProofCase):
     def test_T09_specific_weight_approval(self):
         self.measure(1.8)
         exception = self.exception('weight_mismatch')
-        self.session.with_user(self.manager).exception_action(exception.id, 'approve', 'Independently checked contents; variance accepted')
+        self.session.with_user(self.manager).exception_action(exception.id, 'approve', 'Independently checked contents; variance accepted', exception.input_fingerprint)
         self.session.complete_verification()
         self.assertEqual(self.session.state, 'verified')
         self.picking.with_context(skip_backorder=True).button_validate()
@@ -44,7 +44,7 @@ class TestProofDeliveryGuard(ProofCase):
     def test_T10_invalidated_weight_approval(self):
         self.measure(1.8)
         exception = self.exception('weight_mismatch')
-        self.session.with_user(self.manager).exception_action(exception.id, 'approve', 'Specific variance independently accepted')
+        self.session.with_user(self.manager).exception_action(exception.id, 'approve', 'Specific variance independently accepted', exception.input_fingerprint)
         self.measure(1.7, reason='New measurement supersedes approved value')
         self.force_verified_fixture()
         with self.assertRaises(ValidationError):

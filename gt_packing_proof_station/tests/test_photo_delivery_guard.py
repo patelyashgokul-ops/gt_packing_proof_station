@@ -38,7 +38,7 @@ class TestPhotoDeliveryGuard(ProofCase):
     def test_T60_missing_approved_evidence(self):
         exception = self.exception('missing_photo')
         self.session.with_user(self.manager).exception_action(exception.id, 'approve',
-            'Independent manager accepts unavailable label photograph')
+            'Independent manager accepts unavailable label photograph', exception.input_fingerprint)
         self.session.complete_verification()
         self.picking.with_context(skip_backorder=True).button_validate()
         snapshot = self.session.shipment_snapshot_ids

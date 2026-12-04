@@ -35,12 +35,12 @@ class TestPhase4BusinessDemo(TestBusinessDemo):
         self.assertEqual(second.current_weight_id.expected_weight_kg, .4)
         for parcel in (first, second):
             self.box = parcel
-            for category in ('open_box', 'sealed_parcel', 'shipping_label'):
-                self.photo(category, notes='Generated sample fixture; not genuine shipment evidence')
+            for category, color in (('open_box', 'red'), ('sealed_parcel', 'blue'), ('shipping_label', 'green')):
+                self.photo(category, color=color, notes='Generated sample fixture; not genuine shipment evidence')
         mismatch = self.session.exception_ids.filtered(lambda e: e.exception_type == 'weight_mismatch' and e.state == 'open')
         self.session.exception_action(mismatch.id, 'request', 'Review the specific Parcel 2 weight mismatch')
         self.session.with_user(self.manager).exception_action(mismatch.id, 'approve',
-            'Independent item check confirms contents; specific weight variance accepted')
+            'Independent item check confirms contents; specific weight variance accepted', mismatch.input_fingerprint)
         self.session.complete_verification()
         self.assertEqual(self.session.state, 'verified')
 

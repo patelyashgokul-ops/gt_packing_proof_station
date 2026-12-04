@@ -25,6 +25,8 @@ class TestIdentityDeliveryGuard(CompletionCase):
 
     def test_T25_product_substitution(self):
         self.verify()
-        self.move.move_line_ids.product_id = self.products[1]
-        with self.assertRaises(ValidationError):
-            self.picking.with_context(skip_backorder=True).button_validate()
+        from odoo.exceptions import UserError
+        # Installed Odoo rejects changing an assigned detail's product before our guard.
+        with self.assertRaises(UserError):
+            self.move.move_line_ids.product_id = self.products[1]
+        self.assertNotEqual(self.picking.state, 'done')
