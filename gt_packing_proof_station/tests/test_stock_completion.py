@@ -6,6 +6,27 @@ from .completion_common import CompletionCase
 
 @tagged('post_install', '-at_install', 'phase4')
 class TestStockCompletion(CompletionCase):
+    def test_batch_validation_is_atomic_and_finalizes_each_shipment(self):
+        import uuid
+        self.verify()
+        other, move = self.new_delivery()
+        batch = self.picking | other
+        with self.assertRaises(ValidationError):
+            batch.with_context(skip_backorder=True).button_validate()
+        self.assertFalse(batch.filtered(lambda p: p.state == 'done'))
+        self.assertFalse(batch.packing_completed_snapshot_ids)
+        self.assertEqual(self.session.state, 'verified')
+        record = self.service.browse(self.service.start_packing(other.id, self.station.id)['id'])
+        record.parcel_action('create', reference='Independent batch parcel')
+        for index in range(2):
+            record.process_barcode(record.parcel_ids.id, self.products[0].barcode, str(uuid.uuid4()))
+        record.review_items()
+        record.complete_verification()
+        batch.with_context(skip_backorder=True).button_validate()
+        self.assertTrue(all(p.state == 'done' for p in batch))
+        self.assertEqual(len(batch.packing_completed_snapshot_ids), 2)
+        self.assertEqual(record.state, 'completed')
+
     def test_T16_native_stock_failure(self):
         self.verify()
         with patch.object(type(self.move), '_check_quantity', side_effect=ValidationError('Native stock rule rejected completion')):
