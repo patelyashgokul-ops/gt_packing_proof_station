@@ -39,8 +39,9 @@ class TestStationUi(PackingCase, HttpCase):
                 // Chromium form submission from the focused scanner field.
                 input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
                 input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
-                await until(()=>document.querySelector('.alert-success'));
-                if(document.querySelectorAll('section:last-of-type tbody tr').length!==1) throw new Error('Duplicate keyboard submission');
+                await until(()=>document.querySelector('.alert-success') && document.querySelector('[data-testid="packing-scan-history"] tbody tr'));
+                await until(()=>document.activeElement===input && !input.disabled);
+                if(document.querySelectorAll('[data-testid="packing-scan-history"] tbody tr').length!==1) throw new Error('Duplicate keyboard submission');
                 console.log('test successful');
             })();
         """, login=self.operator.login, timeout=90)
@@ -68,14 +69,22 @@ class TestStationUi(PackingCase, HttpCase):
                 await until(()=>document.querySelector('#pps_barcode:not(:disabled)'));
                 const originalOpen=XMLHttpRequest.prototype.open, originalSend=XMLHttpRequest.prototype.send;
                 XMLHttpRequest.prototype.open=function(method,url,...rest){this.packingUrl=url;return originalOpen.call(this,method,url,...rest);};
-                let dropped=false;
+                let dropped=false, originalUuid=null, lostResponse=null;
                 XMLHttpRequest.prototype.send=function(body){
                     if(!dropped && String(body).includes('process_barcode')){
                         dropped=true;
+                        originalUuid=JSON.parse(body).params.args[3];
                         // Actually process/commit on server, then simulate losing the successful response.
                         fetch(this.packingUrl,{method:'POST',headers:{'Content-Type':'application/json'},body,credentials:'same-origin'})
-                          .then(()=>this.dispatchEvent(new Event('error')));
+                          .then(response=>response.json()).then(response=>{
+                              if(!response.result?.accepted) throw new Error('The lost response was not a real accepted scan');
+                              lostResponse=response.result;
+                              this.dispatchEvent(new Event('error'));
+                          });
                         return;
+                    }
+                    if(String(body).includes('process_barcode') && JSON.parse(body).params.args[3]!==originalUuid) {
+                        throw new Error('Retry changed the original request UUID');
                     }
                     return originalSend.call(this,body);
                 };
@@ -83,7 +92,8 @@ class TestStationUi(PackingCase, HttpCase):
                 await until(()=>[...document.querySelectorAll('button')].some(b=>b.textContent.includes('Retry original') && !b.disabled));
                 XMLHttpRequest.prototype.open=originalOpen; XMLHttpRequest.prototype.send=originalSend;
                 [...document.querySelectorAll('button')].find(b=>b.textContent.includes('Retry original')).click();
-                await until(()=>document.querySelector('.alert-success'));
+                await until(()=>document.querySelector('.alert-success') && document.querySelector('[data-testid="packing-scan-history"] tbody tr'));
+                if(!lostResponse?.accepted) throw new Error('No real accepted response was lost');
                 console.log('test successful');
             })();
         """, login=self.operator.login, timeout=90)

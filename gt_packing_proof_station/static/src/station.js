@@ -1,5 +1,5 @@
 /** @odoo-module **/
-import { Component, onWillStart, useRef, useState } from "@odoo/owl";
+import { Component, onWillStart, useEffect, useRef, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { router } from "@web/core/browser/router";
@@ -16,6 +16,13 @@ export class PackingStation extends Component {
         this.state = useState({ stations: [], station: "", query: "", results: [], session: null,
             parcel: "", barcode: "", lot: "", quantity: 1, busy: false, message: "", success: false,
             pending: null, parcelName: "", reason: "", destination: "", manualProduct: "" });
+        // Focus after OWL has removed the processing disabled attribute from the input.
+        useEffect(() => {
+            if (!this.state.busy && !this.state.pending && this.state.parcel &&
+                this.state.session?.state === "packing" && !this.state.session.changed) {
+                this.focus();
+            }
+        }, () => [this.state.busy, this.state.pending, this.state.parcel, this.state.session?.id]);
         onWillStart(async () => {
             this.state.stations = await this.orm.call("gt.packing.session", "station_options", []);
             this.state.station = String(this.state.stations[0]?.id || "");
