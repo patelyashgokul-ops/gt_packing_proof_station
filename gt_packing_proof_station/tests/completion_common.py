@@ -8,7 +8,7 @@ from ..models.workflow import update
 class CompletionCase(WorkflowCase):
     def setUp(self):
         super().setUp()
-        # Acceptance tests exercise the implementation without opening the release gate.
+        # Isolate fixture availability; a separate case checks actual released activation.
         self.release = patch.object(type(self.policy), '_enforcement_release_ready', return_value=True)
         self.release.start()
         self.addCleanup(self.release.stop)

@@ -234,7 +234,7 @@ runs focused guard/audit regressions separately. Concurrency/preservation run on
 database separately from native transactional tests. Prior phase databases are not
 upgraded by this runner. Logs, failed attempts and real generated artifacts are
 retained under `.test/`. See `.test/PHASE4_REPORT.md` and traceability for actual
-executed counts and outstanding acceptance; the presence of a test is not a pass.
+executed counts and the release decision; the presence of a test is not a pass.
 
 ## Phase 5 prerequisites
 
