@@ -33,7 +33,7 @@ def insert(env, model, values):
             elif model == 'gt.packing.evidence':
                 action = 'photo_replaced' if record.superseded_id else 'photo_uploaded'
                 reason = record.replacement_reason or ''
-                current.update(category=record.category, checksum=record.content_checksum)
+                current.update(category=record.evidence_type, checksum=record.content_checksum)
                 if record.superseded_id:
                     previous = {'record_id': record.superseded_id.id,
                         'checksum': record.superseded_id.content_checksum}
