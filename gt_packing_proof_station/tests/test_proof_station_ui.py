@@ -79,7 +79,15 @@ class TestProofStationUi(PackingCase, HttpCase):
                 reason.blur();
                 await new Promise(resolve=>setTimeout(resolve,100));
                 document.querySelector('.modal button[name="action_apply"]').click();
-                await until(()=>!document.querySelector('.modal'));
+                try {
+                    await until(()=>!document.querySelector('.modal'));
+                } catch(error) {
+                    const fields=[...document.querySelectorAll('.modal .o_field_widget')].map(field=>({
+                        name:field.getAttribute('name'),classes:field.className,
+                        value:field.querySelector('input,textarea,select')?.value}));
+                    throw new Error(error.message + ' Wizard fields: ' + JSON.stringify(fields) +
+                        ' Dialogs: ' + [...document.querySelectorAll('.modal')].map(node=>node.textContent).join(' | '));
+                }
                 await until(()=>document.querySelector('.o_form_view').textContent.includes('Approved'));
                 console.log('test successful');
             })();
