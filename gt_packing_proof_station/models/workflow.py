@@ -71,6 +71,8 @@ class Session(models.Model):
         facts = super()._delivery_facts()
         p = self.picking_id
         facts.update(company=p.company_id.id, warehouse=p.picking_type_id.warehouse_id.id,
+                     picked_moves=[(m.id, m.picked) for m in p.move_ids.sorted('id')],
+                     picked_details=[(d.id, d.picked) for d in p.move_line_ids.sorted('id')],
                      unit_precision=self.env['decimal.precision'].precision_get('Product Unit'),
                      detail_units=[(d.id, d.uom_id.factor, d.uom_id.parent_path) for d in p.move_line_ids.sorted('id')],
                      tracking=[(m.id, m.product_id.tracking, m.product_id.type,
@@ -166,14 +168,19 @@ class Session(models.Model):
         self.ensure_one()
         values = []
         serials = set()
+        has_picked = any(m.picked for m in self.picking_id.move_ids if m.state not in ('cancel', 'done'))
         for move in self.picking_id.move_ids.sorted('id'):
             if move.state == 'cancel':
                 continue
+            if has_picked and not move.picked:
+                continue
             if move.state in ('draft', 'done') or move.product_id.type != 'consu':
                 raise ValidationError(_('Confirm stock moves for shippable goods before packing.'))
-            details = move.move_line_ids.filtered(lambda d: d.quantity > 0)
+            if any(d.quantity < 0 for d in move.move_line_ids):
+                raise ValidationError(_('Negative stock detail quantity is unsupported.'))
+            details = move.move_line_ids.filtered(lambda d: d.quantity > 0 and (not move.picked or d.picked))
             total = sum(d.uom_id._compute_quantity(d.quantity, move.uom_id, round=False) for d in details)
-            if move.uom_id.compare(total, move.quantity) or move.uom_id.compare(total, move.product_uom_qty) > 0:
+            if move.uom_id.compare(total, move._get_picked_quantity()) or move.uom_id.compare(total, move.product_uom_qty) > 0:
                 raise ValidationError(_('Ambiguous shipment quantities. Resolve stock assignment first.'))
             for detail in details:
                 if detail.product_id != move.product_id or detail.company_id != self.company_id:
