@@ -66,10 +66,12 @@ class TestProofStationUi(PackingCase, HttpCase):
             (async()=>{
                 await until(()=>document.querySelector('button[name="action_review"]'));
                 document.querySelector('button[name="action_review"]').click();
-                await until(()=>document.querySelector('.modal select'));
-                const select=document.querySelector('.modal select');
-                const option=[...select.options].find(o=>o.textContent.includes('Approve specific exception'));
-                select.value=option.value; select.dispatchEvent(new Event('change',{bubbles:true}));
+                await until(()=>document.querySelector('.modal [name="decision"] .o_select_menu_toggler'));
+                document.querySelector('.modal [name="decision"] .o_select_menu_toggler').click();
+                const approvalOption=()=>[...document.querySelectorAll('[role="menuitem"]')]
+                    .find(option=>option.textContent.trim()==='Approve specific exception');
+                await until(()=>approvalOption());
+                approvalOption().click();
                 await new Promise(resolve=>setTimeout(resolve,100));
                 const reason=document.querySelector('.modal textarea');
                 reason.focus();
