@@ -14,15 +14,42 @@ def insert(env, model, values):
         'gt.packing.evidence': 'photo_uploaded', 'gt.packing.exception': 'exception_detected'}
     if model in event_types and 'gt.packing.audit.event' in env:
         for record in records:
-            record.session_id._audit(event_types[model], details={
+            action = event_types[model]
+            reason = ''
+            if model == 'gt.packing.scan':
+                action = 'scan_corrected' if record.event_type == 'reversal' or record.origin_event_id else 'scan_' + record.result
+                reason = record.result_reason or ''
+            elif model == 'gt.packing.weight':
+                action = 'weight_corrected' if record.superseded_id else 'weight_recorded'
+                reason = record.correction_reason or ''
+            elif model == 'gt.packing.evidence':
+                action = 'photo_replaced' if record.superseded_id else 'photo_uploaded'
+                reason = record.replacement_reason or ''
+            record.session_id._audit(action, reason, details={
+                '_source_event': True,
                 'record_model': model, 'record_id': record.id,
                 'parcel_id': record.parcel_id.id,
+                'product_id': record.product_id.id if model == 'gt.packing.scan' else False,
                 'result': record.result if model == 'gt.packing.scan' else 'success'})
+    if model == 'gt.packing.allocation' and 'gt.packing.audit.event' in env:
+        for record in records:
+            record.session_id._audit('parcel_allocation_changed', details={'_source_event': True,
+                'parcel_id': record.parcel_id.id, 'product_id': record.packing_line_id.product_id.id,
+                'previous': {'quantity': 0}, 'new': {'quantity': record.quantity},
+                'record_model': model, 'record_id': record.id})
     return records
 
 
 def update(record, values):
-    return super(Audit, record.sudo()).write(values)
+    previous = {r.id: r.quantity for r in record} if record._name == 'gt.packing.allocation' and 'quantity' in values else {}
+    result = super(Audit, record.sudo()).write(values)
+    for allocation in record if previous else []:
+        if previous[allocation.id] != allocation.quantity:
+            allocation.session_id._audit('parcel_allocation_changed', details={'_source_event': True,
+                'parcel_id': allocation.parcel_id.id, 'product_id': allocation.packing_line_id.product_id.id,
+                'previous': {'quantity': previous[allocation.id]}, 'new': {'quantity': allocation.quantity},
+                'record_model': allocation._name, 'record_id': allocation.id})
+    return result
 
 
 class Policy(models.Model):

@@ -18,6 +18,7 @@ from .workflow import insert, update
 _completion = ContextVar('packing_stock_completion', default=None)
 _locking = ContextVar('packing_stock_locking', default=False)
 _pending_finalization = ContextVar('packing_pending_finalization', default=None)
+_manual_tracking = ContextVar('packing_manual_tracking', default=None)
 
 
 def lock_scopes(env, operation_ids, exclusive=False):
@@ -203,6 +204,7 @@ class AuditEvent(models.Model):
     event_timestamp = fields.Datetime(required=True, index=True)
     event_sequence = fields.Integer(required=True)
     parcel_id = fields.Many2one('gt.packing.parcel', ondelete='restrict')
+    product_id = fields.Many2one('product.product', ondelete='restrict')
     result = fields.Selection([('success', 'Success'), ('rejected', 'Rejected')], required=True)
     previous_values = fields.Json()
     new_values = fields.Json()
@@ -282,13 +284,23 @@ class Session(models.Model):
         return facts
 
     def _audit(self, action, reason='', details=None):
-        if action not in ('scan_recorded', 'weight_recorded', 'photo_uploaded', 'exception_detected'):
+        if not (details or {}).get('_source_event'):
             super()._audit(action, reason, details)
+        action = {'create': 'session_created', 'start': 'session_started', 'resume': 'session_resumed',
+            'item_review': 'item_review_completed', 'verified': 'session_verified',
+            'reopen_verification': 'session_reopened', 'cancel': 'session_cancelled',
+            'supersede': 'session_superseded', 'parcel_create': 'parcel_created',
+            'parcel_rename': 'parcel_renamed', 'parcel_remove': 'parcel_removed',
+            'reverse': 'scan_corrected', 'transfer': 'scan_corrected'}.get(action, action)
         category = ('weight' if any(k in action for k in ('weight', 'tare')) else
             'photo' if 'photo' in action else 'approval' if 'approv' in action else
             'exception' if any(k in action for k in ('exception', 'decision')) else
             'tracking' if 'tracking' in action else 'shipment' if any(k in action for k in ('snapshot', 'delivery_completed'))
             else 'scan' if 'scan' in action else 'session')
+        if action == 'review_requested':
+            category = 'exception'
+        elif action in ('exception_approved', 'exception_rejected', 'approval_invalidated'):
+            category = 'approval'
         # All operational writers already own the picking/session lock. Creation owns picking.
         last = self.env['gt.packing.audit.event'].sudo().search([('session_id', '=', self.id)],
             order='event_sequence desc', limit=1)
@@ -296,10 +308,36 @@ class Session(models.Model):
             'category': category, 'actor_id': self.env.uid, 'event_timestamp': fields.Datetime.now(),
             'event_sequence': (last.event_sequence or 0) + 1, 'reason': reason,
             'parcel_id': (details or {}).get('parcel_id') or False,
+            'product_id': (details or {}).get('product_id') or False,
             'related_record_reference': ('%s,%s' % (details['record_model'], details['record_id']))
                 if details and details.get('record_model') else False,
             'result': 'rejected' if (details or {}).get('result') == 'rejected' else 'success',
-            'new_values': details or {}})
+            'previous_values': (details or {}).get('previous', {}),
+            'new_values': (details or {}).get('new', {k: v for k, v in (details or {}).items() if not k.startswith('_')})})
+
+    def _decision(self, exception, state, reason, extra=None):
+        previous = exception.state
+        result = super()._decision(exception, state, reason, extra)
+        action = {'under_review': 'review_requested', 'approved': 'exception_approved',
+            'rejected': 'exception_rejected', 'resolved': 'exception_resolved',
+            'superseded': 'exception_superseded', 'open': 'exception_returned'}.get(state, 'exception_' + state)
+        facts = {'_source_event': True, 'parcel_id': exception.parcel_id.id,
+            'record_model': exception._name, 'record_id': exception.id,
+            'previous': {'state': previous}, 'new': {'state': state},
+            'result': 'rejected' if state == 'rejected' else 'success'}
+        self._audit(action, reason, facts)
+        if previous == 'approved' and state != 'approved':
+            self._audit('approval_invalidated', reason, facts)
+        return result
+
+    def _invalidate_parcels(self, parcels, reason):
+        affected = parcels.filtered('current_weight_id')
+        result = super()._invalidate_parcels(parcels, reason)
+        for parcel in affected:
+            self._audit('weight_verification_invalidated', reason, {'_source_event': True,
+                'parcel_id': parcel.id, 'record_model': parcel._name, 'record_id': parcel.id,
+                'new': {'status': 'pending', 'measurement_id': parcel.current_weight_id.id}})
+        return result
 
     def _shipment_payload(self):
         self.ensure_one()
@@ -537,8 +575,12 @@ class Snapshot(models.Model):
         if tracking_reference is not None:
             carrier = self.env['delivery.carrier'].browse(carrier_id).exists()
             carrier.check_access('read')
-            self.picking_id.with_context(packing_amendment_reason=reason).write({
-                'carrier_id': carrier.id, 'carrier_tracking_ref': str(tracking_reference).strip()[:512]})
+            token = _manual_tracking.set((self.env.cr, self.picking_id.id))
+            try:
+                self.picking_id.with_context(packing_amendment_reason=reason).write({
+                    'carrier_id': carrier.id, 'carrier_tracking_ref': str(tracking_reference).strip()[:512]})
+            finally:
+                _manual_tracking.reset(token)
         record = insert(self.env, 'gt.packing.shipment.amendment', {'session_id': self.session_id.id,
             'snapshot_id': self.id, 'actor_id': self.env.uid, 'event_timestamp': fields.Datetime.now(), 'reason': reason.strip()})
         self.session_id._audit('authorized_post_completion_amendment', reason, {'amendment': record.id})
@@ -581,7 +623,8 @@ class TrackingEvent(models.Model):
     previous_tracking_reference = fields.Char()
     new_tracking_reference = fields.Char()
     carrier_snapshot = fields.Char()
-    source = fields.Selection([('native_record_unspecified', 'Standard delivery update (origin unspecified)')], required=True)
+    source = fields.Selection([('native_record_unspecified', 'Standard delivery update (origin unspecified)'),
+        ('manual', 'Authorized manual amendment')], required=True)
     actor_id = fields.Many2one('res.users', required=True, ondelete='restrict')
     event_timestamp = fields.Datetime(required=True)
     reason = fields.Text(required=True)
@@ -745,7 +788,7 @@ class Picking(models.Model):
                 insert(self.env, 'gt.packing.tracking.event', {'session_id': snapshot.session_id.id,
                     'snapshot_id': snapshot.id, 'previous_tracking_reference': before[picking.id][0],
                     'new_tracking_reference': picking.carrier_tracking_ref or '', 'carrier_snapshot': picking.carrier_id.name or '',
-                    'source': 'native_record_unspecified', 'actor_id': self.env.uid,
+                    'source': 'manual' if _manual_tracking.get() == (self.env.cr, picking.id) else 'native_record_unspecified', 'actor_id': self.env.uid,
                     'event_timestamp': fields.Datetime.now(), 'reason': self.env.context.get('packing_amendment_reason') or _('Standard delivery tracking fields updated; origin unspecified.')})
                 snapshot.session_id._audit('tracking_amended', details={'previous': before[picking.id][0], 'new': picking.carrier_tracking_ref or ''})
         return result
