@@ -677,6 +677,18 @@ class Session(models.Model):
         self.picking_id.message_post(body=_('Verified packing session reopened: %s', reason), subtype_xmlid='mail.mt_note')
         return self.station_state()
 
+    def cancel_session(self, reason):
+        super().cancel_session(reason)
+        for exception in self.exception_ids.filtered(lambda e: e.exception_type in SOFT and e.state not in ('resolved', 'superseded')):
+            self._decision(exception, 'superseded', _('Session cancelled: %s', reason))
+        return self.station_state()
+
+    def supersede_session(self, reason):
+        result = super().supersede_session(reason)
+        for exception in self.exception_ids.filtered(lambda e: e.exception_type in SOFT and e.state != 'resolved'):
+            self._decision(exception, 'superseded', _('Session revision superseded: %s', reason))
+        return result
+
     def station_state(self):
         data = super().station_state()
         data['proof'] = self._readiness()
