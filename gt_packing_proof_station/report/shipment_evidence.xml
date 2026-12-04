@@ -52,6 +52,20 @@
           <p t-if="not draft">Item quantities and tracked identities verified against standard stock completion. Final shipment verification: Verified.</p>
           <p t-if="draft">Current session state: <span t-out="o.state"/>. Requirements may still be outstanding.</p>
           <p>Approved exceptions: <span t-out="len(f['exceptions'])"/>. Weight outcomes and missing approved photographs are stated individually below.</p>
+          <p>Parcel weight verification:
+            <span t-if="not f['policy'].get('require_weight_check')">Not required by the captured policy; recorded results appear below.</span>
+            <span t-elif="f['parcels'] and all(p['weight_result'] == 'passed' for p in f['parcels'])">Passed.</span>
+            <span t-elif="not draft">Exception approved. Original outcomes and specific approvals appear below.</span>
+            <span t-else="">Review required. See original parcel outcomes and approvals below.</span>
+          </p>
+          <t t-set="required_photo_categories" t-value="[c for c in ['open_box','sealed_parcel','shipping_label'] if f['policy'].get('require_%s_photo' % c)]"/>
+          <t t-set="missing_required_photos" t-value="[(p['id'], c) for p in f['parcels'] for c in required_photo_categories if not any(e['parcel_id'] == p['id'] and e['category'] == c for e in f['evidence'])]"/>
+          <p>Photograph completeness:
+            <span t-if="not required_photo_categories">Not required by the captured policy.</span>
+            <span t-elif="f['parcels'] and not missing_required_photos">Complete.</span>
+            <span t-elif="not draft">Missing - Exception Approved. See the specific missing categories below.</span>
+            <span t-else="">Incomplete. See required categories and any approved exceptions below.</span>
+          </p>
           <h2>Packed Product Details</h2>
           <table><thead><tr><th style="width:29%">Product / reference / barcode</th><th>Verified</th><th>Shipped</th><th>UoM</th><th style="width:21%">Lot / serial</th><th>Parcel</th></tr></thead><tbody>
             <tr t-foreach="f['products']" t-as="product"><td><span t-out="product['name']"/><br/><span t-out="product['reference']"/><br/><span t-out="product['barcode']"/></td><td t-out="product['verified_qty']"/><td><span t-if="not draft" t-out="product['shipped_qty']"/><span t-else="">Pending</span></td><td t-out="product['uom']"/><td t-out="product['lot'] or '—'"/><td t-out="product['parcel']"/></tr>
