@@ -1,4 +1,4 @@
-ï»¿from odoo.tests.common import TransactionCase, new_test_user
+from odoo.tests.common import TransactionCase, new_test_user
 from odoo import fields
 
 

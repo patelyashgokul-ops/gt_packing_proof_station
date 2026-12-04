@@ -251,7 +251,7 @@ class Line(models.Model):
     product_id = fields.Many2one('product.product', required=True, check_company=True, ondelete='restrict')
     product_uom_id = fields.Many2one('uom.uom', required=True, ondelete='restrict')
     expected_qty = fields.Float(required=True)
-    verified_qty = fields.Float(default=0)
+    verified_qty = fields.Float(compute='_verified_quantity', store=True)
     product_barcode_snapshot = fields.Char()
     unit_weight_snapshot = fields.Float()
     weight_known = fields.Boolean()
@@ -259,6 +259,11 @@ class Line(models.Model):
     tracking_snapshot = fields.Selection([('none','None'),('lot','Lot'),('serial','Serial')], required=True)
     verification_status = fields.Selection([('pending','Pending'),('partial','Partial'),('verified','Verified')], default='pending')
     allocation_ids = fields.One2many('gt.packing.allocation','packing_line_id')
+
+    @api.depends('allocation_ids.quantity')
+    def _verified_quantity(self):
+        for line in self:
+            line.verified_qty = sum(line.allocation_ids.mapped('quantity'))
 
     def init(self):
         self.env.cr.execute('CREATE UNIQUE INDEX IF NOT EXISTS gt_packing_requirement_move ON gt_packing_line(session_id,stock_move_id) WHERE stock_move_line_id IS NULL')

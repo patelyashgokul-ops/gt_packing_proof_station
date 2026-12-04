@@ -37,6 +37,10 @@ class TestIntegrity(PackingCase):
                 with self.assertRaises(AccessError):
                     evidence.attachment_id.with_user(user).read(['raw'])
         with self.assertRaises(AccessError):
+            self.env['ir.binary'].with_user(self.stranger)._find_record(res_model='ir.attachment',res_id=evidence.attachment_id.id,field='raw')
+        download = self.env['ir.binary'].with_user(self.operator)._find_record(res_model='ir.attachment',res_id=evidence.attachment_id.id,field='raw')
+        self.assertEqual(download.id,evidence.attachment_id.id)
+        with self.assertRaises(AccessError):
             evidence.attachment_id.with_user(self.operator).write({'company_id':self.company2.id})
         with self.assertRaises(AccessError):
             evidence.write({'session_id':999999})
@@ -101,3 +105,47 @@ class TestIntegrity(PackingCase):
         self.assertEqual(len(set(self.variants.mapped('barcode'))),2)
         self.assertEqual(self.lot.product_id,self.products[2])
         self.assertEqual(self.serial.product_id,self.products[3])
+
+    def requirement(self, session):
+        return super(Audit,self.env['gt.packing.line']).create({'session_id':session.id,'stock_move_id':self.move.id,'product_id':self.move.product_id.id,'product_uom_id':self.move.uom_id.id,'expected_qty':2,'tracking_snapshot':'none'})
+
+    def test_split_allocations_and_identity(self):
+        session = self.session()
+        line = self.requirement(session)
+        parcels = [self.parcel(session,reference) for reference in ('A','B')]
+        for parcel in parcels:
+            super(Audit,self.env['gt.packing.allocation']).create({'session_id':session.id,'parcel_id':parcel.id,'packing_line_id':line.id,'quantity':1})
+        self.assertEqual(line.verified_qty,2)
+        self.assertEqual(line._normalized_qty(2),2)
+        with self.assertRaises(ValidationError),self.cr.savepoint():
+            super(Audit,self.env['gt.packing.allocation']).create({'session_id':session.id,'parcel_id':parcels[0].id,'packing_line_id':line.id,'quantity':1})
+
+    def test_scan_idempotency_and_reversal(self):
+        session = self.session()
+        parcel = self.parcel(session)
+        line = self.requirement(session)
+        values = {'session_id':session.id,'parcel_id':parcel.id,'packing_line_id':line.id,'barcode':'PPS001','product_id':line.product_id.id,'quantity':1,'event_type':'scan','result':'accepted','operator_id':self.operator.id,'scanned_at':fields.Datetime.now(),'request_uuid':str(uuid.uuid4())}
+        events = self.env['gt.packing.scan']
+        event = super(Audit,events).create(values)
+        with self.assertRaises(IntegrityError),self.cr.savepoint():
+            super(Audit,events).create(values)
+        repeat = super(Audit,events).create(dict(values,request_uuid=str(uuid.uuid4())))
+        self.assertNotEqual(event,repeat)
+        with self.assertRaises(ValidationError),self.cr.savepoint():
+            super(Audit,events).create(dict(values,request_uuid=str(uuid.uuid4()),event_type='reversal',reversed_event_id=event.id,quantity=2))
+        reverse = super(Audit,events).create(dict(values,request_uuid=str(uuid.uuid4()),event_type='reversal',reversed_event_id=event.id))
+        self.assertEqual(reverse.reversed_event_id,event)
+        with self.assertRaises(AccessError):
+            reverse.unlink()
+
+    def test_evidence_checksum_validation(self):
+        session = self.session()
+        evidence = self.evidence(session,self.parcel(session))
+        with self.assertRaises(ValidationError),self.cr.savepoint():
+            super(Audit,evidence).write({'attachment_id':evidence.attachment_id.id,'content_checksum':'forged'})
+
+    def test_no_generic_tracked_acceptance(self):
+        session = self.session()
+        parcel = self.parcel(session)
+        with self.assertRaises(ValidationError),self.cr.savepoint():
+            super(Audit,self.env['gt.packing.scan']).create({'session_id':session.id,'parcel_id':parcel.id,'barcode':self.products[2].barcode,'product_id':self.products[2].id,'quantity':1,'event_type':'scan','result':'accepted','operator_id':self.operator.id,'scanned_at':fields.Datetime.now(),'request_uuid':str(uuid.uuid4())})
