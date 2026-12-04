@@ -20,6 +20,22 @@ _locking = ContextVar('packing_stock_locking', default=False)
 _pending_finalization = ContextVar('packing_pending_finalization', default=None)
 
 
+def lock_scopes(env, operation_ids, exclusive=False):
+    """Compatible shared locks for work; versioned exclusive locks for policy changes.
+
+    The stable operation row closes the absent-policy/new-picking phantom under
+    PostgreSQL REPEATABLE READ. A changed row forces the whole caller to retry.
+    """
+    ids = tuple(sorted(set(operation_ids)))
+    if not ids:
+        return
+    if exclusive:
+        for operation_id in ids:
+            env.cr.execute('UPDATE stock_picking_type SET packing_policy_lock_version=COALESCE(packing_policy_lock_version,0)+1 WHERE id=%s', [operation_id])
+    else:
+        env.cr.execute('SELECT id FROM stock_picking_type WHERE id IN %s ORDER BY id FOR SHARE', [ids])
+
+
 def trusted(picking):
     capability = _completion.get()
     return bool(capability and capability[0] is picking.env.cr and picking.id in capability[1])
@@ -37,7 +53,9 @@ def completion_scope(pickings):
 def lock_stock_mutation(pickings, protect_done=True):
     if _locking.get():
         return
-    required = pickings._packing_required().filtered(lambda p: not trusted(p))
+    candidates = pickings.filtered(lambda p: not trusted(p))
+    candidates._packing_scope_lock()
+    required = candidates._packing_required()
     if required:
         token = _locking.set(True)
         try:
@@ -87,6 +105,7 @@ class Policy(models.Model):
         before = {p.id: dict(p._snapshot(), active=p.active, company_id=p.company_id.id,
             operation_type_id=p.operation_type_id.id) for p in self}
         if vals.get('delivery_enforcement'):
+            lock_scopes(self.env, self.operation_type_id.ids, exclusive=True)
             # Acquire parent locks before UPDATE takes a policy row lock.
             self.env['stock.picking'].search([('company_id', 'in', self.company_id.ids),
                 ('picking_type_id', 'in', self.operation_type_id.ids),
@@ -115,6 +134,7 @@ class Policy(models.Model):
         allowed = set(self._snapshot()) - {'delivery_enforcement', 'configuration_revision'}
         if not isinstance(changes, dict) or not changes or set(changes) - allowed:
             raise ValidationError(_('Only packing requirement values can be revised.'))
+        lock_scopes(self.env, self.operation_type_id.ids, exclusive=True)
         # Same company/operation scope; never mutate historical session snapshots.
         pickings = self.env['stock.picking'].search([('company_id', '=', self.company_id.id),
             ('picking_type_id', '=', self.operation_type_id.id), ('state', 'not in', ['done', 'cancel'])], order='id')
@@ -130,6 +150,8 @@ class Policy(models.Model):
     def create(self, vals_list):
         if any(v.get('delivery_enforcement') for v in vals_list) and not self._enforcement_release_ready():
             raise ValidationError(_('Delivery enforcement is unavailable until Phase 4 acceptance is complete.'))
+        lock_scopes(self.env, [v['operation_type_id'] for v in vals_list
+            if v.get('delivery_enforcement') and v.get('operation_type_id')], exclusive=True)
         records = super().create(vals_list)
         for policy in records:
             self.env['gt.packing.policy.event']._record(policy, {}, policy._snapshot())
@@ -194,6 +216,21 @@ class Session(models.Model):
     shipment_snapshot_ids = fields.One2many('gt.packing.shipment.snapshot', 'session_id')
     audit_event_ids = fields.One2many('gt.packing.audit.event', 'session_id')
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        self.env['stock.picking'].browse([v['picking_id'] for v in vals_list if v.get('picking_id')])._packing_scope_lock()
+        return super().create(vals_list)
+
+    @api.model
+    def start_packing(self, picking_id, station_id):
+        self.env['stock.picking'].browse(picking_id)._packing_scope_lock()
+        return super().start_packing(picking_id, station_id)
+
+    def _lock(self):
+        self._authorize()
+        self.picking_id._packing_scope_lock()
+        return super()._lock()
+
     def link_native_package(self, parcel_id, package_id, reason):
         self.ensure_one()
         self._lock()
@@ -239,6 +276,9 @@ class Session(models.Model):
             moves = moves.filtered('picked')
         facts['effective_details'] = sorted(d.id for m in moves for d in m.move_line_ids
             if d.quantity > 0 and (not m.picked or d.picked))
+        facts['lot_names'] = [(lot.id, lot.name) for lot in self.picking_id.move_line_ids.lot_id.sorted('id')]
+        facts['package_references'] = [(p.id, p.name) for p in
+            (self.picking_id.move_line_ids.package_id | self.picking_id.move_line_ids.result_package_id).sorted('id')]
         return facts
 
     def _audit(self, action, reason='', details=None):
@@ -567,6 +607,13 @@ class Picking(models.Model):
     packing_verified_parcel_count = fields.Integer(compute='_packing_completion_info', groups='gt_packing_proof_station.group_operator')
     packing_outstanding_blockers = fields.Text(compute='_packing_completion_info', groups='gt_packing_proof_station.group_operator')
 
+    def _packing_scope_lock(self, extra_operation_ids=()):
+        self.check_access('read')
+        candidates = self.filtered(lambda p: not trusted(p) and
+            (p.picking_type_id.code == 'outgoing' or p.sudo().packing_enforcement_policy_id))
+        operations = candidates.picking_type_id | candidates.sudo().packing_enforcement_policy_id.operation_type_id
+        lock_scopes(self.env, [*operations.ids, *extra_operation_ids])
+
     def _packing_completion_info(self):
         required = self._packing_required()
         for picking in self:
@@ -624,6 +671,7 @@ class Picking(models.Model):
         self.check_access('write')
         if any(p.company_id not in self.env.companies for p in self):
             raise AccessError(_('Company access denied.'))
+        self._packing_scope_lock()
         self.env.flush_all()
         for picking in self.sorted('id'):
             self.env.cr.execute('UPDATE stock_picking SET packing_lock_version=COALESCE(packing_lock_version,0)+1 WHERE id=%s', [picking.id])
@@ -661,6 +709,7 @@ class Picking(models.Model):
         # Include native picking post-processing/carrier failures in rollback.
         # Move boundary captures proof before splitting; finalize only once the
         # full picking method has successfully supplied date_done.
+        self._packing_scope_lock()
         with self.env.cr.savepoint():
             pending = (self.env.cr, frozenset(self.ids), {})
             token = _pending_finalization.set(pending)
@@ -676,6 +725,7 @@ class Picking(models.Model):
     def write(self, vals):
         if 'packing_enforcement_policy_id' in vals:
             raise AccessError(_('Packing enforcement scope is assigned by the server.'))
+        self._packing_scope_lock([vals['picking_type_id']] if vals.get('picking_type_id') else [])
         required = self._packing_required() if self else self
         if 'state' in vals and any(not trusted(p) for p in required):
             raise AccessError(_('Use standard stock lifecycle actions for a packing delivery.'))
@@ -704,6 +754,9 @@ class Picking(models.Model):
     def create(self, vals_list):
         if any('packing_enforcement_policy_id' in vals for vals in vals_list):
             raise AccessError(_('Packing enforcement scope is assigned by the server.'))
+        operations = self.env['stock.picking.type'].browse(list({v.get('picking_type_id') or self.env.context.get('default_picking_type_id')
+            for v in vals_list} - {None, False})).filtered(lambda t: t.code == 'outgoing')
+        lock_scopes(self.env, operations.ids)
         records = super().create(vals_list)
         policies = self.env['gt.packing.policy'].sudo().search([
             ('company_id', 'in', records.company_id.ids), ('operation_type_id', 'in', records.picking_type_id.ids),
@@ -723,7 +776,8 @@ class Picking(models.Model):
         sessions = self.env['gt.packing.session'].sudo().search([
             ('picking_id', 'in', candidates.ids), ('state', 'not in', ['completed', 'cancelled', 'superseded'])])
         affected = self.browse(sessions.picking_id.ids) | candidates._packing_required()
-        affected._packing_lock()
+        if affected:
+            affected._packing_lock()
         result = super().action_cancel()
         for session in sessions:
             if session.picking_id.state == 'cancel':
@@ -737,6 +791,7 @@ class Move(models.Model):
 
     def _action_done(self, cancel_backorder=False):
         pickings = self.picking_id.filtered(lambda p: not trusted(p))
+        pickings._packing_scope_lock()
         if pickings._packing_required().filtered(lambda p: p.state == 'cancel'):
             raise ValidationError(_('A cancelled packing delivery cannot be completed.'))
         guarded = pickings._packing_required().filtered(lambda p: p.state not in ('done', 'cancel'))
@@ -786,6 +841,7 @@ class MoveLine(models.Model):
     _inherit = 'stock.move.line'
 
     def _action_done(self):
+        self.picking_id._packing_scope_lock()
         if any(not trusted(p) for p in self.picking_id._packing_required()):
             raise AccessError(_('Complete packing deliveries through the standard stock move completion boundary.'))
         return super()._action_done()
@@ -810,3 +866,14 @@ class MoveLine(models.Model):
     def unlink(self):
         lock_stock_mutation(self.picking_id)
         return super().unlink()
+
+
+class PickingType(models.Model):
+    _inherit = 'stock.picking.type'
+    packing_policy_lock_version = fields.Integer(default=0, copy=False, readonly=True,
+        groups='gt_packing_proof_station.group_manager')
+
+    def write(self, vals):
+        if 'packing_policy_lock_version' in vals:
+            raise AccessError(_('Policy scope versions are generated by the server.'))
+        return super().write(vals)
