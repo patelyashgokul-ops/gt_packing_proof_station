@@ -57,8 +57,11 @@ def evaluate(expected, actual, mode, tolerance):
     delta = a - e
     variance = abs(delta) / e * 100 if e > 0 else Decimal(0)
     passed = e > 0 and (abs(delta) * 100 <= e * t if mode == 'percentage' else abs(delta) <= t)
-    return {'difference_kg': float(delta), 'absolute_difference_kg': float(abs(delta)),
-            'variance_percent': float(variance), 'outcome': 'passed' if passed else 'mismatch'}
+    difference, absolute, percent = float(delta), float(abs(delta)), float(variance)
+    if not all(math.isfinite(number) for number in (difference, absolute, percent)):
+        raise ValidationError(_('Weight calculation exceeds supported numeric range.'))
+    return {'difference_kg': difference, 'absolute_difference_kg': absolute,
+            'variance_percent': percent, 'outcome': 'passed' if passed else 'mismatch'}
 
 
 def validate_photo(encoded, mimetype):
