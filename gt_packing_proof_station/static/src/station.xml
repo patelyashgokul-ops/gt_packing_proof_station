@@ -46,7 +46,7 @@
           <button t-if="s.state === 'review'" class="btn btn-primary btn-lg" t-att-disabled="this.locked" t-on-click="() =&gt; this.workflow('complete_verification')">Complete Packing Verification</button>
           <button t-if="s.state === 'verified' &amp;&amp; s.can_supervise" class="btn btn-outline-warning" t-att-disabled="this.locked || !this.state.reason" t-on-click="() =&gt; this.workflow('reopen_verification')">Reopen Verification</button>
           <button t-if="s.can_manage &amp;&amp; ['packing', 'review'].includes(s.state)" class="btn btn-outline-secondary" t-att-disabled="this.locked || !this.state.reason" t-on-click="() =&gt; this.workflow('refresh_product_weights')">Refresh product weight snapshots</button>
-        </div><p class="text-muted mt-2">Packing verification does not complete the Inventory delivery. Delivery enforcement is not active in this phase.</p>
+        </div><p class="text-muted mt-2">Packing verification does not complete the Inventory delivery. Covered operations require current verification when Inventory completes the shipment.</p>
       </section>
       <section t-if="this.activeParcel" class="o_pps_card mb-3" aria-label="Parcel weight verification" data-testid="packing-weight">
         <h2>Parcel weight · <t t-out="this.activeParcel.name"/></h2>
@@ -145,7 +145,7 @@
         <button class="btn btn-outline-primary" t-on-click="() =&gt; this.workflow('resume_packing')" t-att-disabled="this.locked || s.state !== 'review'">Resume Packing</button>
         <button t-if="s.can_supervise" class="btn btn-outline-danger" t-on-click="() =&gt; this.workflow('cancel_session')" t-att-disabled="this.locked || !this.state.reason || !['draft', 'packing', 'review'].includes(s.state)">Cancel session</button>
         <button t-if="s.can_supervise &amp;&amp; s.changed" class="btn btn-warning" t-on-click="() =&gt; this.workflow('supersede_session')" t-att-disabled="this.locked || !this.state.reason || !['draft', 'packing', 'review'].includes(s.state)">Supersede and rescan</button>
-        <span class="text-muted">Item review checks shipment contents. Final packing verification also checks weight, photographs and exceptions. Delivery completion enforcement is inactive.</span>
+        <span class="text-muted">Item review checks shipment contents. Final packing verification also checks weight, photographs and exceptions. Configured shipment requirements are checked by standard Inventory validation.</span>
       </footer>
     </t>
   </main>

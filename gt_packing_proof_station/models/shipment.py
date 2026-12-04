@@ -637,6 +637,14 @@ class Evidence(models.Model):
     warehouse_id = fields.Many2one(related='session_id.station_id.warehouse_id', store=True, index=True)
     shipment_state = fields.Selection(related='session_id.state', store=True, index=True)
 
+    def action_secure_preview(self):
+        self.ensure_one()
+        self.check_access('read')
+        self._authorized_parent(self.session_id)
+        self.attachment_id.check_access('read')
+        return {'type': 'ir.actions.act_url', 'target': 'new',
+            'url': '/web/content/%s?download=0' % self.attachment_id.id}
+
 
 class Picking(models.Model):
     _inherit = 'stock.picking'
