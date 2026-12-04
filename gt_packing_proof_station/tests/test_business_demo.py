@@ -24,6 +24,7 @@ class TestBusinessDemo(WorkflowCase):
             'picking_type_id': self.warehouse2.out_type_id.id, 'location_id': self.warehouse2.lot_stock_id.id,
             'location_dest_id': self.env.ref('stock.stock_location_customers').id})
         self.move = self.env['stock.move'].create({'product_id': self.products[0].id, 'product_uom_qty': 1,
+            'company_id': self.company2.id,
             'uom_id': self.products[0].uom_id.id, 'picking_id': self.picking.id,
             'location_id': self.picking.location_id.id, 'location_dest_id': self.picking.location_dest_id.id})
         self.picking.action_confirm()
@@ -35,6 +36,7 @@ class TestBusinessDemo(WorkflowCase):
         self.move.quantity = 1
         for product, quantity in [(self.products[1], 2), (bank, 1)]:
             move = self.env['stock.move'].create({'product_id': product.id, 'product_uom_qty': quantity,
+                'company_id': self.company2.id,
                 'uom_id': product.uom_id.id, 'picking_id': self.picking.id,
                 'location_id': self.picking.location_id.id, 'location_dest_id': self.picking.location_dest_id.id})
             move._action_confirm()
