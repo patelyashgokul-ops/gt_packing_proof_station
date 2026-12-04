@@ -5,6 +5,14 @@ from .completion_common import CompletionCase
 
 @tagged('post_install', '-at_install', 'phase4')
 class TestDeliveryGuard(CompletionCase):
+    def test_unconfigured_cancellations_keep_native_behavior(self):
+        outgoing = self.operation.copy({'name': 'Unconfigured cancellation'})
+        for operation in (self.warehouse.in_type_id, self.warehouse.int_type_id, outgoing):
+            picking, move = self.new_delivery(operation)
+            picking.with_user(self.operator).action_cancel()
+            self.assertEqual(picking.state, 'cancel')
+            self.assertFalse(picking.packing_session_ids)
+
     def test_reasoned_policy_revision_requires_new_packing(self):
         self.verify()
         original = dict(self.session.policy_snapshot)

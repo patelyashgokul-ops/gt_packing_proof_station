@@ -717,10 +717,13 @@ class Picking(models.Model):
         return records
 
     def action_cancel(self):
-        self.check_access('write')
+        candidates = self.filtered(lambda p: p.picking_type_id.code == 'outgoing' or p.sudo().packing_enforcement_policy_id)
+        if not candidates:
+            return super().action_cancel()
         sessions = self.env['gt.packing.session'].sudo().search([
-            ('picking_id', 'in', self.ids), ('state', 'not in', ['completed', 'cancelled', 'superseded'])])
-        self._packing_lock()
+            ('picking_id', 'in', candidates.ids), ('state', 'not in', ['completed', 'cancelled', 'superseded'])])
+        affected = self.browse(sessions.picking_id.ids) | candidates._packing_required()
+        affected._packing_lock()
         result = super().action_cancel()
         for session in sessions:
             if session.picking_id.state == 'cancel':
