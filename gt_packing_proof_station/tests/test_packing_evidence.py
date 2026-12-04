@@ -20,7 +20,8 @@ class TestPackingEvidence(ProofCase):
 
     def test_T29_T30_T32_bad_images(self):
         for raw, mime in [(b'<html>bad</html>', 'image/png'), (b'MZexe', 'image/jpeg'),
-                (b'<svg/>', 'image/svg+xml'), (self.image(), 'image/jpeg'), (self.image()[:30], 'image/png')]:
+                (b'<svg/>', 'image/svg+xml'), (self.image(fmt='GIF'), 'image/gif'),
+                (self.image(), 'image/jpeg'), (self.image()[:30], 'image/png')]:
             with self.subTest(mime=mime), self.assertRaises(ValidationError):
                 validate_photo(base64.b64encode(raw).decode(), mime)
 
@@ -41,6 +42,11 @@ class TestPackingEvidence(ProofCase):
         self.assertTrue(evidence.thumbnail)
         self.assertFalse(evidence.attachment_id.access_token)
         self.assertFalse(evidence.attachment_id.public)
+
+    def test_original_image_not_resized(self):
+        raw = self.image(size=(2000, 10))
+        self.session.upload_photo(self.box.id, 'other', base64.b64encode(raw).decode(), 'sample-wide.png', 'image/png')
+        self.assertEqual(bytes(self.box.evidence_ids.attachment_id.raw), raw)
 
     def test_T35_T36_required_category(self):
         self.configure(require_open_box_photo=True)
