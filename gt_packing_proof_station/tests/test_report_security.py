@@ -1,10 +1,28 @@
-from odoo.tests import tagged
+from odoo.tests import HttpCase, tagged
 from odoo.exceptions import AccessError
 from .completion_common import CompletionCase
 
 
 @tagged('post_install', '-at_install', 'phase4')
 class TestReportSecurity(CompletionCase):
+    def test_T63_cross_company_report(self):
+        self.verify()
+        snapshot = self.complete()
+        self.manager.company_ids = [(4, self.company2.id)]
+        service = self.env['report.gt_packing_proof_station.shipment_evidence'].with_user(self.manager).with_context(allowed_company_ids=[self.company2.id])
+        with self.assertRaises(AccessError):
+            service._get_report_values(snapshot.ids)
+
+    def test_T83_cross_company_stock_and_tracking(self):
+        self.manager.company_ids = [(4, self.company2.id)]
+        wrong_company = self.picking.with_user(self.manager).with_context(allowed_company_ids=[self.company2.id])
+        with self.assertRaises(AccessError):
+            wrong_company.with_context(skip_backorder=True).button_validate()
+        self.verify()
+        self.complete()
+        with self.assertRaises(AccessError):
+            wrong_company.write({'carrier_tracking_ref': 'UNAUTHORIZED'})
+
     def test_T62_unauthorized_report_model(self):
         self.verify()
         snapshot = self.complete()
@@ -33,3 +51,25 @@ class TestReportSecurity(CompletionCase):
         hidden = picking.packing_completed_snapshot_ids
         with self.assertRaises(AccessError):
             self.env['report.gt_packing_proof_station.shipment_evidence'].with_user(self.operator)._get_report_values((snapshot | hidden).ids)
+
+
+@tagged('post_install', '-at_install', 'phase4')
+class TestShipmentHttp(CompletionCase, HttpCase):
+    def test_T62_direct_http_report_rejected(self):
+        self.verify()
+        snapshot = self.complete()
+        self.authenticate(self.stranger.login, self.stranger.login)
+        response = self.url_open('/report/pdf/gt_packing_proof_station.shipment_evidence/%s' % snapshot.id)
+        self.assertFalse(response.content.startswith(b'%PDF-'))
+        self.assertNotEqual(response.status_code, 200)
+
+    def test_T73_rpc_stock_guard(self):
+        self.authenticate(self.operator.login, self.operator.login)
+        response = self.opener.post(self.base_url() + '/web/dataset/call_kw', json={
+            'jsonrpc': '2.0', 'method': 'call', 'id': 1, 'params': {'model': 'stock.picking',
+                'method': 'button_validate', 'args': [self.picking.ids], 'kwargs': {
+                    'context': {'skip_packing': True, 'skip_backorder': True}}}})
+        self.assertEqual(response.status_code, 200)
+        error = response.json()['error']['data']
+        self.assertEqual(error['name'], 'odoo.exceptions.ValidationError')
+        self.assertNotEqual(self.picking.state, 'done')

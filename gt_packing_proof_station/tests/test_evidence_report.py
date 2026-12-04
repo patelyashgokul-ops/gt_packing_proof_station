@@ -1,12 +1,12 @@
 from pathlib import Path
 import time
-from odoo.tests import tagged
+from odoo.tests import HttpCase, tagged
 from odoo.exceptions import ValidationError
 from .completion_common import CompletionCase
 
 
 @tagged('post_install', '-at_install', 'phase4')
-class TestEvidenceReport(CompletionCase):
+class TestEvidenceReport(CompletionCase, HttpCase):
     def test_T53_draft_label(self):
         html, kind = self.env['ir.actions.report']._render_qweb_html(
             'gt_packing_proof_station.report_review', self.session.ids)
@@ -21,6 +21,7 @@ class TestEvidenceReport(CompletionCase):
     def test_T55_actual_pdf(self):
         self.verify()
         snapshot = self.complete()
+        self.env['ir.config_parameter'].sudo().set_param('report.url', self.base_url())
         started = time.perf_counter()
         pdf, kind = self.env['ir.actions.report'].with_context(force_report_rendering=True)._render_qweb_pdf(
             'gt_packing_proof_station.report_final', snapshot.ids)
