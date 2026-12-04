@@ -5,7 +5,7 @@ from .test_station_ui import TestStationUi
 
 @tagged('post_install', '-at_install', 'phase4_browser')
 class TestShipmentUi(CompletionCase, HttpCase):
-    _wait = TestStationUi._wait
+    _wait = TestStationUi._wait.replace('750', '5000')
 
     def delivery_url(self):
         action = self.env['ir.actions.act_window'].create({'name': 'Shipment acceptance',
@@ -53,14 +53,17 @@ class TestShipmentUi(CompletionCase, HttpCase):
         self.browser_js('/odoo/action-%s/%s' % (action, snapshot.id), self._wait + """
             (async()=>{
                 await until(()=>document.querySelector('button[name="action_final_report"]'));
-                let requested=false;
+                let rendered=false;
                 const original=XMLHttpRequest.prototype.open;
                 XMLHttpRequest.prototype.open=function(method,url,...rest){
-                    if(String(url).includes('/report/')) requested=true;
+                    if(String(url).includes('/report/download')) this.addEventListener('load',async()=>{
+                        if(this.status===200 && this.response instanceof Blob)
+                            rendered=(await this.response.slice(0,5).text())==='%PDF-';
+                    });
                     return original.call(this,method,url,...rest);
                 };
                 document.querySelector('button[name="action_final_report"]').click();
-                await until(()=>requested);
+                await until(()=>rendered);
                 await until(()=>!document.querySelector('.o_blockUI'));
                 console.log('test successful');
             })();
