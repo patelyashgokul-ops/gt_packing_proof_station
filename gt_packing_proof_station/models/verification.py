@@ -234,6 +234,7 @@ class Session(models.Model):
     def _integrity_facts(self, code):
         return {'type': code, 'revision': self.revision, 'snapshot': self.snapshot_fingerprint,
             'current_delivery': fingerprint(self._delivery_facts()),
+            'parcels': self.parcel_ids.sorted('id').ids,
             'requirements': [{'line': line.id, 'product': line.product_id.id, 'lot': line.lot_id.id,
                 'expected': line.expected_qty, 'actual': line.verified_qty, 'uom': line.product_uom_id.id,
                 'allocations': [(a.id, a.parcel_id.id, a.quantity, a.source_scan_id.id,
