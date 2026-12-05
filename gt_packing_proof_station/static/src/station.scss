@@ -1,4 +1,5 @@
 .o_pps_station {
+    min-width: 0; width: 100%; max-width: 100%; overflow-wrap: anywhere;
     background: #f4f7fc;
     color: #172b4d;
     .o_pps_eyebrow { color: #2563eb; font-size: .75rem; font-weight: 700; letter-spacing: .1em; }
@@ -8,6 +9,7 @@
     label { font-weight: 600; margin-bottom: .4rem; }
     .o_pps_card { background: var(--o-view-background-color, #fff); border: 1px solid #dfe6f1; border-radius: 12px; padding: 1.4rem; box-shadow: 0 3px 12px #142d5210; }
     .o_pps_workspace { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1rem; }
+    .o_pps_workspace > * { min-width: 0; max-width: 100%; }
     .o_pps_barcode { font-size: 1.7rem; min-height: 64px; border: 2px solid #497fe3; }
     .o_pps_metrics { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1rem; }
     .o_pps_metrics strong { display: block; font-size: 1.6rem; }
@@ -17,6 +19,6 @@
     .o_pps_card { min-width: 0; }
     .table-responsive { max-width: 100%; }
     button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
-    @media (max-width: 1100px) { .o_pps_workspace { grid-template-columns: 1fr; } .o_pps_metrics { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 1100px) { .o_pps_workspace { grid-template-columns: minmax(0, 1fr); } .o_pps_metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     @media (max-width: 600px) { .o_pps_metrics { grid-template-columns: repeat(2, 1fr); } }
 }
