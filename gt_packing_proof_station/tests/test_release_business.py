@@ -21,7 +21,7 @@ class TestReleaseBusiness(TransactionCase):
                 groups='stock.group_stock_user,gt_packing_proof_station.group_operator',
                 company_id=company.id, company_ids=[(6, 0, company.ids)])
             manager = new_test_user(env, login='p6_manager_%s' % index,
-                groups='stock.group_stock_user,gt_packing_proof_station.group_manager',
+                groups='stock.group_stock_user,gt_packing_proof_station.group_manager,base.group_allow_export',
                 company_id=company.id, company_ids=[(6, 0, company.ids)])
             station = env['gt.packing.station'].create({'name': 'Release station', 'code': 'P6',
                 'company_id': company.id, 'warehouse_id': warehouse.id,
