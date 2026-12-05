@@ -305,16 +305,16 @@ class Dashboard(models.AbstractModel):
         by_station = {}
         for warehouse, station, count, parcel_count, duration, required, collected, clean_count, approved_count in snapshots._read_group(
                 history, ['warehouse_id', 'station_id'], ['__count', 'verified_parcel_count:sum', 'elapsed_minutes:avg', 'required_categories:sum', 'collected_categories:sum', 'first_pass_shipment:sum', 'approved_exception_count:sum']):
-            by_station[(warehouse.id, station.id)] = {'station': station.display_name, 'warehouse': warehouse.display_name,
+            by_station[(warehouse.id, station.id)] = {'key': '%s:%s' % (warehouse.id, station.id), 'station': station.display_name, 'warehouse': warehouse.display_name,
                 'shipments': count, 'parcels': parcel_count, 'elapsed_minutes': durations.get((warehouse.id, station.id)),
                 'evidence': 100*collected/required if required else None, 'first_pass': 100*clean_count/count if count else None,
                 'approved_exceptions': approved_count, 'accepted_scans': 0, 'rejected_scans': 0, 'open_exceptions': 0,
-                'insufficient': count < 30, 'action': self._action(_('Completed shipments'), snapshots._name, history + [('station_id', '=', station.id)])}
+                'insufficient': count < 30, 'action': self._action(_('Completed shipments'), snapshots._name, history + [('warehouse_id', '=', warehouse.id), ('station_id', '=', station.id)])}
         def station_row(warehouse, station):
-            return by_station.setdefault((warehouse.id, station.id), {'station': station.display_name, 'warehouse': warehouse.display_name,
+            return by_station.setdefault((warehouse.id, station.id), {'key': '%s:%s' % (warehouse.id, station.id), 'station': station.display_name, 'warehouse': warehouse.display_name,
                 'shipments': 0, 'parcels': 0, 'elapsed_minutes': None, 'evidence': None, 'first_pass': None,
                 'approved_exceptions': 0, 'accepted_scans': 0, 'rejected_scans': 0, 'open_exceptions': 0,
-                'insufficient': True, 'action': self._action(_('Completed shipments'), snapshots._name, history + [('station_id', '=', station.id)])})
+                'insufficient': True, 'action': self._action(_('Completed shipments'), snapshots._name, history + [('warehouse_id', '=', warehouse.id), ('station_id', '=', station.id)])})
         event_scope = [(historical_paths.get(f, 'owner_id' if f == 'operator_id' else f), op, val) for f, op, val in scope]
         for warehouse, station, result, count in self.env['gt.packing.operator.activity']._read_group(
                 event_scope + dated('event_at') + [('event_kind', 'in', ['accepted', 'rejected'])], ['warehouse_id', 'station_id', 'event_kind'], ['event_count:sum']):

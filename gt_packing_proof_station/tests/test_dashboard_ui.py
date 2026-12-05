@@ -46,3 +46,24 @@ class TestDashboardUi(DashboardCase, HttpCase):
             if(document.querySelectorAll('.pps_kpi').length) throw new Error('Operator analytics leak');
             console.log('test successful');
         })();''', login=self.operator.login, timeout=90)
+
+    def test_duplicate_station_names_render_independently(self):
+        import uuid
+        self.station.name = 'AAA duplicate station release regression'
+        other = self.station.copy({'code': 'P6-OTHER', 'name': self.station.name})
+        picking, _move = self.new_delivery()
+        state = self.service.start_packing(picking.id, other.id)
+        second = self.service.browse(state['id'])
+        second.parcel_action('create', reference='Duplicate-name parcel')
+        for session in (self.packing_record, second):
+            session.process_barcode(session.parcel_ids.id, self.products[0].barcode, str(uuid.uuid4()))
+        data = self.dashboard.get_dashboard({'company_id': self.company.id, 'period': 'today'})
+        rows = [r for r in data['performance'] if r['station'] == self.station.name]
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(len({r['key'] for r in rows}), 2)
+        self.browser_js(self.url(), self._wait + '''(async()=>{
+            await until(()=>document.querySelectorAll('.pps_kpi').length===12);
+            const rows=[...document.querySelectorAll('tr')].filter(r=>r.textContent.includes('AAA duplicate station release regression'));
+            if(rows.length!==2) throw new Error('Same-name station rows did not render independently');
+            console.log('test successful');
+        })();''', login=self.manager.login, timeout=90)

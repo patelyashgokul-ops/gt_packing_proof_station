@@ -4,6 +4,17 @@ from .dashboard_common import DashboardCase
 
 @tagged('post_install', '-at_install', 'phase5')
 class TestDashboardMetrics(DashboardCase):
+    def test_performance_drilldown_uses_both_historical_group_keys(self):
+        self.verify()
+        self.complete()
+        row = self.dashboard_data()['performance'][0]
+        self.assertEqual(row['key'], '%s:%s' % (self.warehouse.id, self.station.id))
+        action = row['action']
+        if action['type'] == 'ir.actions.client':
+            action = self.dashboard.get_drilldown(action['params']['filters'], action['params']['path'])
+        self.assertIn(('warehouse_id', '=', self.warehouse.id), [tuple(x) for x in action['domain']])
+        self.assertIn(('station_id', '=', self.station.id), [tuple(x) for x in action['domain']])
+
     def test_T01_pending_delivery(self):
         before = self.metric('pending')['value']
         self.new_delivery()
