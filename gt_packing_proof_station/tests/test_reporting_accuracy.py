@@ -5,6 +5,11 @@ from .proof_common import ProofCase
 
 @tagged('post_install', '-at_install', 'phase5')
 class TestReportingAccuracy(DashboardCase):
+    def test_reporting_identifiers_are_not_additive_measures(self):
+        model = self.env['gt.packing.shipment.snapshot']
+        for name in ('session_revision', 'snapshot_version', 'analytics_version', 'elapsed_minutes', 'parcel_count'):
+            self.assertIsNone(model._fields[name].aggregator, name)
+
     def test_T28_historical_weight_uses_snapshot(self):
         self.verify()
         snapshot = self.complete()

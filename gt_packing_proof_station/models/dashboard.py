@@ -23,6 +23,9 @@ def elapsed_minutes(payload):
 class SnapshotAnalytics(models.Model):
     _inherit = 'gt.packing.shipment.snapshot'
 
+    session_revision = fields.Integer(aggregator=None)
+    snapshot_version = fields.Integer(aggregator=None)
+    parcel_count = fields.Integer(aggregator=None, string='Configured logical parcels')
     warehouse_id = fields.Many2one('stock.warehouse', compute='_analytics', store=True, index=True)
     operation_id = fields.Many2one('stock.picking.type', compute='_analytics', store=True, index=True)
     station_id = fields.Many2one(related='session_id.station_id', store=True, index=True)
