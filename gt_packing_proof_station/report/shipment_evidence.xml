@@ -33,6 +33,8 @@
           .pps-report th { background: #eaf0f5; }
           .pps-report thead { display: table-header-group; }
           .pps-report tr, .pps-photo { page-break-inside: avoid; }
+          .pps-exception, .pps-limitations { page-break-inside: avoid; }
+          .pps-limitations h2 { margin-top: 10px; }
           .pps-report .pps-mark { padding: 8px; border: 2px solid #163754; font-weight: bold; }
           .pps-report .pps-small { font-size: 9px; word-wrap: break-word; }
           .pps-photo img { max-height: 180px; max-width: 290px; width: auto; height: auto; }
@@ -95,9 +97,15 @@
           </t>
           <h2>Approved Exceptions</h2>
           <p t-if="not f['exceptions']">No approved exceptions.</p>
-          <div t-foreach="f['exceptions']" t-as="exception">
+          <div t-foreach="f['exceptions']" t-as="exception" class="pps-exception">
             <p><strong t-out="exception['type'].replace('_',' ').title()"/> · <span t-out="exception['parcel']"/><br/>Reason: <span t-out="exception['reason']"/><br/>Approved by <span t-out="exception['actor']"/> at <span t-out="exception['at']"/> UTC.</p>
             <p t-if="exception['type'] == 'missing_product_weight'">Expected: available product weights. Actual: Unavailable - Exception Approved.</p>
+            <p t-elif="exception['type'] == 'missing_photo'">Expected: required <span t-out="photo_category_labels.get(exception['facts'].get('category'), 'Required category')"/> photograph. Actual: Missing - Exception Approved.</p>
+            <p t-elif="exception['type'] == 'weight_mismatch'">
+              <t t-set="measurement" t-value="exception['facts'].get('measurement', {})"/>
+              Expected: <span t-if="measurement.get('expected_kg') is not None" t-out="measurement['expected_kg']" t-options="{'widget':'float','precision':3}"/><span t-else="">Unavailable</span> kg.
+              Actual: <span t-if="measurement.get('actual_kg') is not None" t-out="measurement['actual_kg']" t-options="{'widget':'float','precision':3}"/><span t-else="">Unavailable</span> kg.
+            </p>
             <p t-else="">Expected: <span t-out="exception.get('expected', exception['facts'].get('measurement', {}).get('expected_kg', 'Unavailable'))"/>. Actual: <span t-out="exception.get('actual', exception['facts'].get('measurement', {}).get('actual_kg', 'Missing - Exception Approved'))"/>.</p>
           </div>
           <h2>Packing and Completion Personnel</h2>
@@ -108,8 +116,8 @@
           <h2>Evidence Integrity Information</h2>
           <p class="pps-small" t-if="not draft">Shipment evidence: <span t-out="o.name"/><br/>Snapshot schema version: <span t-out="o.snapshot_version"/><br/>Fingerprint (SHA-256): <span t-out="o.content_fingerprint"/><br/>Original completion: <span t-field="o.completed_at"/></p>
           <p class="pps-small">Report generated: <span t-out="generated_at"/> UTC.</p>
-          <h2>Evidence Limitations</h2>
-          <p>The report documents recorded packing verification and evidence. It does not independently establish parcel contents after dispatch, carrier handling, successful delivery or legal authenticity of photographs. Application access controls and checksums do not prevent privileged database or filesystem administrators from altering stored records.</p>
+          <div class="pps-limitations"><h2>Evidence Limitations</h2>
+          <p>The report documents recorded packing verification and evidence. It does not independently establish parcel contents after dispatch, carrier handling, successful delivery or legal authenticity of photographs. Application access controls and checksums do not prevent privileged database or filesystem administrators from altering stored records.</p></div>
         </div>
       </div>
     </t>

@@ -25,6 +25,7 @@ class FinalReport(models.AbstractModel):
             entries.append({'record': doc, 'facts': doc.content, 'photos': {p.id: p for p in photos},
                 'tracking_events': doc.tracking_event_ids})
         return {'doc_ids': docs.ids, 'doc_model': docs._name, 'docs': docs, 'entries': entries,
+            'photo_category_labels': dict(self.env['gt.packing.evidence']._fields['evidence_type']._description_selection(self.env)),
             'draft': False, 'generated_at': fields.Datetime.now()}
 
 
@@ -45,4 +46,5 @@ class ReviewReport(models.AbstractModel):
             'photos': {p.id: p for p in doc.parcel_ids.evidence_ids.filtered('active')},
             'tracking_events': []} for doc in docs]
         return {'doc_ids': docs.ids, 'doc_model': docs._name, 'docs': docs, 'entries': entries,
+            'photo_category_labels': dict(self.env['gt.packing.evidence']._fields['evidence_type']._description_selection(self.env)),
             'draft': True, 'generated_at': fields.Datetime.now()}

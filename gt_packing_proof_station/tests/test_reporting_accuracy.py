@@ -44,14 +44,18 @@ class TestReportingAccuracy(DashboardCase):
         self.assertEqual(sum(r['rejected'] for r in self.dashboard_data()['trend']['rows']), 2)
 
     def test_historical_warehouse_is_captured(self):
+        filters = {'company_id': self.company.id, 'warehouse_id': self.warehouse.id, 'period': 'today'}
+        baseline = self.dashboard.get_dashboard(filters)
+        count = next(k['value'] for k in baseline['kpis'] if k['key'] == 'completed')
+        parcels = sum(row['parcels'] for row in baseline['trend']['rows'])
         self.verify()
         snapshot = self.complete()
         other = self.env['stock.warehouse'].create({'name': 'New station location', 'code': 'P5HIS', 'company_id': self.company.id})
         self.station.write({'warehouse_id': other.id, 'operation_type_ids': [(6, 0, other.out_type_id.ids)]})
         self.assertEqual(snapshot.warehouse_id, self.warehouse)
-        result = self.dashboard.get_dashboard({'company_id': self.company.id, 'warehouse_id': self.warehouse.id, 'period': 'today'})
-        self.assertEqual(next(k['value'] for k in result['kpis'] if k['key'] == 'completed'), 1)
-        self.assertEqual(sum(row['parcels'] for row in result['trend']['rows']), 1)
+        result = self.dashboard.get_dashboard(filters)
+        self.assertEqual(next(k['value'] for k in result['kpis'] if k['key'] == 'completed'), count + 1)
+        self.assertEqual(sum(row['parcels'] for row in result['trend']['rows']), parcels + 1)
 
 
 @tagged('post_install', '-at_install', 'phase5')

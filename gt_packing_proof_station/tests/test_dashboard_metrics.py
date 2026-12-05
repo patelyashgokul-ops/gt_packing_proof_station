@@ -5,8 +5,9 @@ from .dashboard_common import DashboardCase
 @tagged('post_install', '-at_install', 'phase5')
 class TestDashboardMetrics(DashboardCase):
     def test_T01_pending_delivery(self):
+        before = self.metric('pending')['value']
         self.new_delivery()
-        self.assertEqual(self.metric('pending')['value'], 1)
+        self.assertEqual(self.metric('pending')['value'], before + 1)
         self.assert_drilldown('pending')
 
     def test_T02_active(self):
