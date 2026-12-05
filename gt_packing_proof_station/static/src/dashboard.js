@@ -64,7 +64,10 @@ export class PackingDashboard extends Component {
     }
     reset() { this.state.filters = {period: "last30"}; this.load(); }
     open(action) { return this.action.doAction(action); }
-    number(value) { return value === null || value === undefined ? _t("N/A") : formatFloat(value, {digits: [16, 1]}); }
+    number(value, digits = 1) { return value === null || value === undefined ? _t("N/A") : formatFloat(value, {digits: [16, digits]}); }
+    periodLabel(historical) { return historical ? _t("Selected period") : _t("Live queue"); }
+    sampleLabel(insufficient) { return insufficient ? _t("Insufficient activity") : _t("30+ shipments"); }
+    reviewLabel(hard) { return hard ? _t("Cannot approve") : _t("Policy controlled"); }
     date(value) { return value ? formatDateTime(deserializeDateTime(value)) : ""; }
     dateOnly(value) { return value ? formatDate(deserializeDate(value)) : ""; }
     label(value, context) {

@@ -24,7 +24,7 @@
     <t t-if="this.state.session"><t t-set="s" t-value="this.state.session"/>
       <section class="o_pps_card mb-3">
         <div class="d-flex justify-content-between flex-wrap gap-2"><div><h2 t-out="s.delivery"/><p><t t-out="s.customer"/> · <t t-out="s.station"/> · <t t-out="s.operator"/></p></div>
-          <div><span class="badge text-bg-primary fs-6" t-out="s.state"/><p class="text-muted mt-2" t-out="s.name"/></div></div>
+          <div><span t-att-class="'badge fs-6 ' + this.statusClass(s.state)" t-out="this.statusLabel(s.state)"/><p class="text-muted mt-2" t-out="s.name"/></div></div>
         <div class="o_pps_metrics">
           <div><strong t-out="s.lines.length"/><span>Required lines</span></div>
           <div><strong t-out="s.lines.filter(l =&gt; l.status === 'verified').length"/><span>Fully verified</span></div>

@@ -115,6 +115,19 @@ export class PackingStation extends Component {
         this.focus();
     }
     focus() { this.input()?.focus(); }
+    statusLabel(value) {
+        const labels = {draft: _t("Draft"), packing: _t("In Packing"), review: _t("Awaiting Review"),
+            verified: _t("Verified"), completed: _t("Completed"), cancelled: _t("Cancelled"),
+            superseded: _t("Superseded"), open: _t("Open"), under_review: _t("Under Review"),
+            resolved: _t("Resolved"), approved: _t("Exception Approved"), rejected: _t("Rejected")};
+        return labels[value] || value;
+    }
+    statusClass(value) {
+        if (["verified", "completed", "resolved"].includes(value)) { return "text-bg-success"; }
+        if (["review", "under_review", "approved"].includes(value)) { return "text-bg-warning"; }
+        if (value === "rejected") { return "text-bg-danger"; }
+        return "text-bg-secondary";
+    }
     pendingKey(id) { return `gt_packing_pending.${user.userId}.${id}`; }
     storePending(pending, id = pending?.session) {
         try {

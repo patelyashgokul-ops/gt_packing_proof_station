@@ -14,8 +14,8 @@
     .pps_workflow, .pps_counts { display: flex; flex-wrap: wrap; gap: .5rem; strong { display: block; font-size: 1.3rem; } }
     .pps_workflow > button { flex: 1 1 130px; span, small { display: block; } }
     .pps_table { overflow: auto; max-width: 100%; th { white-space: nowrap; } td { vertical-align: middle; } }
-    .pps_chart { display: flex; align-items: end; height: 160px; gap: 3px; padding: 8px 0 28px; overflow-x: auto; }
-    .pps_bucket { min-width: 14px; flex: 1; height: 100%; display: flex; align-items: end; position: relative; span { display: block; background: #2563eb; width: 100%; } small { position: absolute; bottom: -24px; font-size: 9px; writing-mode: vertical-rl; } }
+    .pps_chart { display: flex; align-items: end; height: 200px; gap: 3px; padding: 8px 0 65px; overflow-x: auto; }
+    .pps_bucket { min-width: 14px; flex: 1; height: 100%; display: flex; align-items: end; position: relative; span { display: block; background: #2563eb; width: 100%; } small { position: absolute; bottom: -60px; font-size: 9px; writing-mode: vertical-rl; } }
     button:focus-visible, select:focus-visible, input:focus-visible, .pps_bucket:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
     @media (max-width: 1000px) { .pps_kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     @media (max-width: 760px) { .pps_kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pps_columns, .pps_trends { grid-template-columns: minmax(0, 1fr); } }
