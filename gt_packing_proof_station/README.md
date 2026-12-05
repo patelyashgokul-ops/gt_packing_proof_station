@@ -6,6 +6,13 @@ Packing Proof Station verifies delivery items, parcels, weights and photographs,
 then links the evidence to standard Odoo shipment completion. Standard stock
 moves and quants remain the inventory ledger.
 
+Phase 5 adds a manager dashboard, operational analytics, historical reporting,
+authorized standard exports and packing workstation refinements. Read the
+[customer and analytics guide](docs/PHASE5.md) for configuration, workflow,
+metric definitions, security, exports, backup and troubleshooting. Actual Phase 5
+verification and remaining release gates are recorded in
+[the Phase 5 report](.test/PHASE5_REPORT.md). Support: patelyash.gokul@gmail.com.
+
 Read the [Phase 4 report](.test/PHASE4_REPORT.md) for the actual release decision,
 executed counts and remaining limitations. The [development guide](docs/PHASE4.md)
 documents installed APIs, locking, schema versioning and reproduction commands.
@@ -82,4 +89,4 @@ Prior phase architecture and evidence remain in their development reports.
 
 Hardware scales, CCTV/video, AI recognition, marketplace connectors, customer
 portals, carrier label purchasing, refunds, blockchain/legal certification,
-premium dashboards, Apps Store HTML and a customer ZIP are outside Phase 4.
+Apps Store HTML and a customer ZIP are outside this implementation phase.
