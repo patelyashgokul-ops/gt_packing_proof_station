@@ -22,12 +22,18 @@ class TestDashboardUi(DashboardCase, HttpCase):
     def test_T45_dashboard_empty_history(self):
         self.browser_js(self.url(), self._wait + '''(async()=>{
             await until(()=>document.querySelectorAll('.pps_kpi').length===12);
+            // Isolate the empty-history assertion from genuine pre-existing
+            // completed shipments when running on a populated upgrade fixture.
+            const station=[...document.querySelectorAll('.pps_filters label')].find(e=>e.textContent.includes('Packing station')).querySelector('select');
+            station.value='STATION_FIXTURE_ID';
+            station.dispatchEvent(new Event('change',{bubbles:true}));
+            await until(()=>document.querySelectorAll('.pps_kpi').length===12 && document.querySelector('.o_pps_dashboard').textContent.includes('No completed shipments for this period.'));
             const root=document.querySelector('.o_pps_dashboard');
             if(!root.textContent.includes('No completed shipments for this period.')) throw new Error('Missing empty history state');
             if(!root.textContent.includes('N/A')) throw new Error('Empty denominator must show N/A');
             if(root.querySelector('img')) throw new Error('Dashboard unexpectedly loads photographs');
             console.log('test successful');
-        })();''', login=self.manager.login, timeout=90)
+        })();'''.replace('STATION_FIXTURE_ID', str(self.station.id)), login=self.manager.login, timeout=90)
 
     def test_filters_and_drilldown(self):
         self.browser_js(self.url(), self._wait + '''(async()=>{
