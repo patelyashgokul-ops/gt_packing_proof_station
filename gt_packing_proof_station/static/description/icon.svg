@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>Packing Proof Station</title>
+  <rect width="128" height="128" rx="25" fill="#0F172A"/>
+  <path d="M25 40 61 22 98 40 61 59Z" fill="#2563EB"/>
+  <path d="M25 40 61 59 61 101 25 82Z" fill="#1D4ED8"/>
+  <path d="M61 59 98 40 98 82 61 101Z" fill="#60A5FA"/>
+  <path d="m43 31 36 19v15l-12 6V56L31 37Z" fill="#F97316"/>
+  <path d="M34 65v15m5-12v15m5-12v15m6-12v15" stroke="#FFF" stroke-width="2"/>
+  <circle cx="93" cy="94" r="24" fill="#FFF"/>
+  <circle cx="93" cy="94" r="19" fill="#2563EB"/>
+  <path d="m82 94 7 7 15-16" fill="none" stroke="#FFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
