@@ -18,6 +18,6 @@ class DashboardCase(CompletionCase):
         action = metric['action']
         if action['type'] == 'ir.actions.client':
             action = self.dashboard.get_drilldown(action['params']['filters'], action['params']['path'])
-        count = self.env[action['res_model']].with_user(self.manager).search_count(action['domain'])
+        count = self.env[action['res_model']].with_user(self.manager).with_context(**action.get('context', {})).search_count(action['domain'])
         self.assertEqual(metric['value'], count)
 

@@ -46,3 +46,18 @@ class TestReportingFilters(DashboardCase):
         self.assertEqual(self.metric('packing', period='custom', date_from='2000-01-01', date_to='2000-01-02')['value'], 1)
         self.assertEqual(self.metric('completed', period='custom', date_from='2000-01-01', date_to='2000-01-02')['value'], 0)
 
+    def test_archived_station_remains_selectable_for_history(self):
+        self.verify()
+        self.complete()
+        self.station.active = False
+        self.assertEqual(self.metric('completed')['value'], 1)
+        options = self.dashboard.filter_options(self.filters)['stations']
+        self.assertTrue(any(row['id'] == self.station.id and 'Archived' in row['name'] for row in options))
+
+    def test_archived_warehouse_does_not_erase_historical_totals(self):
+        self.verify()
+        self.complete()
+        self.warehouse.active = False
+        self.assertEqual(self.metric('completed')['value'], 1)
+        self.assert_drilldown('completed')
+

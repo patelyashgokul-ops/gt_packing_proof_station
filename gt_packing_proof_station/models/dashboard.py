@@ -132,7 +132,7 @@ class Dashboard(models.AbstractModel):
             raise ValidationError(_('Choose a valid date range of at most 731 days.'))
         utc = lambda day: zone.localize(datetime.combine(day, time.min)).astimezone(pytz.UTC).replace(tzinfo=None)
         dates = (fields.Datetime.to_string(utc(start)), fields.Datetime.to_string(utc(end+timedelta(days=1))))
-        authorized_warehouses = self.env['stock.warehouse'].search([('company_id', 'in', companies.ids)])
+        authorized_warehouses = self.env['stock.warehouse'].with_context(active_test=False).search([('company_id', 'in', companies.ids)])
         scope = [('company_id', 'in', companies.ids), ('station_id.warehouse_id', 'in', authorized_warehouses.ids)]
         for key, path in [('warehouse_id', 'station_id.warehouse_id'), ('station_id', 'station_id'),
                           ('operation_id', 'picking_id.picking_type_id'), ('operator_id', 'operator_id')]:
@@ -144,8 +144,10 @@ class Dashboard(models.AbstractModel):
 
     @api.model
     def filter_options(self, values=None):
+        self = self.with_context(active_test=False)
         selected, companies, scope, dates, start, end = self._filters(values)
-        options = lambda records: [{'id': r.id, 'name': r.display_name} for r in records]
+        options = lambda records: [{'id': r.id, 'name': _('%s (Archived)', r.display_name)
+            if 'active' in r._fields and not r.active else r.display_name} for r in records]
         warehouses = self.env['stock.warehouse'].search([('company_id', 'in', companies.ids)])
         station_domain = [('company_id', 'in', companies.ids), ('warehouse_id', 'in', warehouses.ids)]
         if selected.get('warehouse_id'):
@@ -197,6 +199,7 @@ class Dashboard(models.AbstractModel):
         return result
 
     def _dashboard(self, values=None):
+        self = self.with_context(active_test=False)
         selected, companies, scope, dates, start, end = self._filters(values)
         sessions = self.env['gt.packing.session']
         snapshots = self.env['gt.packing.shipment.snapshot']
@@ -213,7 +216,7 @@ class Dashboard(models.AbstractModel):
             kpis.append({'key': key, 'label': label, 'value': value, 'unit': unit, 'historical': historical,
                          'definition': definition, 'action': self._action(label, model, domain)})
         # Pending means eligible enforced outgoing stock operations with no current session.
-        policy_types = self.env['gt.packing.policy'].search([('company_id', 'in', companies.ids), ('delivery_enforcement', '=', True)]).operation_type_id.ids
+        policy_types = self.env['gt.packing.policy'].search([('company_id', 'in', companies.ids), ('active', '=', True), ('delivery_enforcement', '=', True)]).operation_type_id.ids
         pending = [('company_id', 'in', companies.ids), ('picking_type_id', 'in', policy_types),
                    ('picking_type_id.warehouse_id', 'in', self.env['stock.warehouse'].search([('company_id', 'in', companies.ids)]).ids),
                    ('state', 'not in', ['done', 'cancel']), ('location_id.usage', '=', 'internal'),
@@ -360,7 +363,8 @@ class Dashboard(models.AbstractModel):
 
     def _action(self, name, model, domain):
         return {'type': 'ir.actions.act_window', 'name': name, 'res_model': model,
-                'views': [(False, 'list'), (False, 'form')], 'domain': domain, 'target': 'current'}
+                'views': [(False, 'list'), (False, 'form')], 'domain': domain, 'target': 'current',
+                'context': {'active_test': False}}
 
     def _trend(self, scope, history, dates, start, end):
         interval = 'week' if (end-start).days > 60 else 'day'
