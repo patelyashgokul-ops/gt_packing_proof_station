@@ -1,92 +1,71 @@
-# Packing Proof Station
+﻿# Packing Proof Station
 
-Golok Technology | gt_packing_proof_station | Odoo 20 Community | USD 129 | OPL-1
+Golok Technology · `gt_packing_proof_station` · Odoo 20 Community · 20.0.1.0.0
+USD 129 · OPL-1. Support: patelyash.gokul@gmail.com.
 
-Packing Proof Station verifies delivery items, parcels, weights and photographs,
-then links the evidence to standard Odoo shipment completion. Standard stock
-moves and quants remain the inventory ledger.
+Verify delivery items using barcodes, allocate contents across parcels, compare
+manually recorded weights and collect photographic evidence before completing
+configured outgoing deliveries. Controlled manager exceptions, a management
+dashboard, operational reporting and shipment evidence PDFs support warehouse
+review and dispute investigation.
 
-Phase 5 adds a manager dashboard, operational analytics, historical reporting,
-authorized standard exports and packing workstation refinements. Read the
-[customer and analytics guide](docs/PHASE5.md) for configuration, workflow,
-metric definitions, security, exports, backup and troubleshooting. Actual Phase 5
-verification and remaining release gates are recorded in
-[the Phase 5 report](.test/PHASE5_REPORT.md). Support: patelyash.gokul@gmail.com.
+Read the [customer guide](docs/USER_GUIDE.md) for installation, configuration,
+roles, daily packing, corrections, tracked products, partial deliveries,
+backorders, tracking amendments, reports, troubleshooting and privacy.
+[Metric definitions](docs/PHASE5.md) explain dashboard denominators and filters.
 
-Read the [Phase 4 report](.test/PHASE4_REPORT.md) for the actual release decision,
-executed counts and remaining limitations. The [development guide](docs/PHASE4.md)
-documents installed APIs, locking, schema versioning and reproduction commands.
-[Requirements traceability](.test/PHASE4_TRACEABILITY.md) maps T01–T83.
+## Installation and configuration
 
-## Configuration and stock completion
+Install on Odoo 20 Community with stock, sale_stock, delivery, stock_delivery,
+mail and web. Place the addon directly in your configured addons directory,
+restart Odoo, update the Apps list and install. PDF generation also needs the
+server's working wkhtmltopdf installation and reachable report URL.
+No Enterprise module or external marketplace account is required.
 
-No policy is enforced by default. An active policy makes packing configuration
-available; Delivery Enforcement is a separate manager-controlled setting for a
-particular company and warehouse outgoing operation. Receipts, internal
-transfers, customer returns and unconfigured outgoing operations retain standard
-Odoo behavior. Covered dropshipping/nonstandard operations are rejected.
+Assign Inventory rights separately from Packing Operator, Supervisor or Manager.
+Configure company-specific stations, authorized users and outgoing-operation
+policies. Set product weights, packaging tare, tolerance, required photographs
+and permitted exception rules. Delivery Enforcement is off by default; activate
+it only after configuration and a test shipment. Demo loading is optional.
 
-The guard extends installed stock.move._action_done before native splitting and
-quant updates. Standard UI/RPC validation, native backorders, automated/batch
-delegation and direct full-shipment move completion reach it. Covered direct
-detail completion and completed-state writes/imports are rejected. Caller context
-cannot disable protection. Packing groups grant no stock privileges.
+## Stock and evidence boundaries
 
-Checks use actual selected detail quantities and exact product/UoM/lot/serial
-identities, all parcel allocations and any native package mappings, current
-weight/photo evidence, specific permitted approvals and original image checksums.
-Hard item-integrity failures cannot be approved. Changed shipment facts require
-authorized correction and a fresh packing revision, preserving prior history.
+Standard stock moves, reservations and quants remain authoritative. The addon
+guards supported standard picking/move completion paths before native splitting
+and quant updates. Covered direct detail completion and completed-state writes
+are rejected. Caller context does not disable verification. Receipts, internal
+transfers, returns and unconfigured outgoing operations retain standard behavior.
+Dropshipping and external stock/carrier customizations need separate acceptance.
 
-## Partial shipments and historical evidence
+For demand 10 with shipment 6, pack 6; the backorder 4 requires its own session.
+Changed quantities or tracked identities require a reasoned fresh revision.
+Logical parcels do not silently alter native packages. Successful native
+completion and the unique historical evidence snapshot share a transaction;
+failed completion creates no final shipment proof.
 
-For demand 10 and shipment 6, packing verifies six. Odoo creates the remaining
-backorder for four; it needs its own session, scans, photos and approvals.
-Logical parcels are distinguished from linked native stock packages. The addon
-never silently changes native package contents.
+Completed evidence preserves captured contents, weights, photographs/checksums,
+policies, approvals and personnel. Tracking amendments append separately.
+Application controls reject ordinary historical modification; they cannot stop
+privileged database/filesystem administrators and are not legal-grade immutability.
 
-Only successful native completion finalizes the session and creates one
-database-unique snapshot. Native completion and custom finalization share a
-transaction/savepoint; failures roll back together. Reports render separately.
-Opening a confirmation wizard does not finalize packing. No production business
-method manually commits.
+## Scope and maintenance
 
-Schema-versioned snapshots preserve original products, identities, quantities,
-parcel/package and weight results, photographs, approvals, policy, shipment and
-customer identifiers, personnel and timestamps. Completed records and protected
-attachments reject ordinary writes/deletion, including import/RPC and ordinary
-privileged ORM calls. Reasoned manager amendments append separately. Later
-tracking updates preserve original facts; manual amendments are identified and
-carrier origin is never inferred from a field write.
+Supported keyboard-input barcode scanners; manual actual weight entry; browser
+camera/file uploads subject to device permissions. No hardware scale, CCTV/video,
+AI recognition, marketplace connectors, customer portal, label purchasing,
+automatic refunds/chargebacks or forensic certification is included.
+Packing photos do not establish carrier handling or successful delivery.
 
-Application controls and checksums are not legal-grade immutable storage and
-cannot prevent privileged database/filesystem administrators from changing data.
-External carrier effects cannot be rolled back by PostgreSQL; additional
-connectors require separate integration acceptance.
+Back up the database and matching filestore, restore-test them and define a
+customer retention policy. Evidence storage grows over time. Back up and export
+important evidence before uninstalling: uninstall removes addon evidence records
+and is not an archival process. Support carries no invented response guarantee.
 
-## Workspaces, reports and security
+## Development and release status
 
-Packing Proof provides the station, Packed Shipments, Evidence Library and a
-filtered, paginated Audit Timeline. Standard delivery forms show status and
-authorized navigation while retaining native validation. Private thumbnails and
-previews require session, delivery, attachment and company authorization.
-
-The A4 Packing & Shipment Evidence Report uses completed historical facts,
-specific approved exceptions and secure photographs. Later tracking amendments
-appear separately. DRAFT - PACKING REVIEW is clearly distinguished from FINAL
-SHIPMENT EVIDENCE. Final reports require completed stock and a completed snapshot.
-Reports are not publicly cached or automatically sent.
-
-Direct dependencies are stock, sale_stock, delivery, stock_delivery, mail and
-web, all Community modules. Installed Odoo 20 uses stock.package, move/detail
-uom_id and quantity, carrier_id / carrier_tracking_ref and report group_ids.
-Older APIs are not assumed. No core/vendor/third-party source is modified.
-
-Reusable tests are under tests/. Actual logs, disposable fixture runners, PDFs,
-raster pages, screenshots, measured timings and upgrade preservation checks are
-under .test/. Retained failed attempts are diagnostic history, not passes.
-Prior phase architecture and evidence remain in their development reports.
-
-Hardware scales, CCTV/video, AI recognition, marketplace connectors, customer
-portals, carrier label purchasing, refunds, blockchain/legal certification,
-Apps Store HTML and a customer ZIP are outside this implementation phase.
+Reusable tests remain in tests/. Prior architecture documents remain in docs/.
+Disposable test runners, logs, actual screenshots/PDFs, acceptance traceability,
+gate decisions and the final report are under `.test/release/` in the development
+repository. These are not customer runtime dependencies. Final publication
+requires approved publisher design and successful verification of the exact
+complete customer ZIP; those requirements are not waived by passing source tests.
