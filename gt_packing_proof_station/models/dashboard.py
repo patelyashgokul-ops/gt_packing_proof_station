@@ -392,5 +392,5 @@ class Dashboard(models.AbstractModel):
                 row[names.get(kind, kind)] = count
                 row['action'] = self._action(_('Operator recorded activity'), report._name, domain + [('actor_id', '=', operator.id)])
                 if kind == 'completed':
-                    row['elapsed_minutes'] = elapsed
+                    row['elapsed_minutes'] = elapsed if elapsed is not False else None
         return sorted(rows.values(), key=lambda row: row['name'])[:100]
