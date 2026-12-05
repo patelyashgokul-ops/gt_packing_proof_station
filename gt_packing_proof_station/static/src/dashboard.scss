@@ -1,11 +1,11 @@
 .o_pps_dashboard {
     height: 100%; overflow: auto; padding: clamp(12px, 2vw, 28px);
-    background: var(--o-webclient-background-color, #f4f7fc); color: var(--o-main-text-color, #172b4d);
+    background: $o-webclient-background-color; color: $o-main-text-color;
     h1 { font-size: 1.8rem; font-weight: 700; }
     h2 { font-size: 1.15rem; font-weight: 650; }
     h3 { font-size: 1rem; }
     p { font-size: .9rem; margin-top: .6rem; }
-    .pps_panel { background: var(--o-view-background-color, white); border: 1px solid #b9c5d5; border-radius: 10px; padding: 1rem; min-width: 0; }
+    .pps_panel { background: $o-view-background-color; border: 1px solid $border-color; border-radius: 10px; padding: 1rem; min-width: 0; }
     .pps_filters { display: flex; flex-wrap: wrap; gap: .8rem; label { flex: 1 1 145px; min-width: 0; } }
     .pps_kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
     .pps_kpi { text-align: start; color: inherit; overflow-wrap: anywhere; strong { display: block; font-size: 1.9rem; color: #2563eb; } small { font-size: .8rem; } details { margin-top: .4rem; font-size: .8rem; } }

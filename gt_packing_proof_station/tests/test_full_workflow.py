@@ -8,7 +8,8 @@ class TestFullWorkflow(DashboardCase):
     def test_approved_exception_historical_rate(self):
         self.policy.with_user(self.manager).revise_requirements({'require_weight_check': True,
             'allow_weight_exception_approval': True}, 'Require reviewed weight proof for historical analytic test')
-        state = self.session.with_user(self.manager).create_packing_revision('Apply revised policy with a fresh independent packing revision')
+        self.station.authorized_user_ids = [(4, self.supervisor.id)]
+        state = self.session.with_user(self.supervisor).create_packing_revision('Apply revised policy with a fresh independent packing revision')
         self.session = self.service.browse(state['id'])
         self.session.parcel_action('create', reference='Approved variance parcel')
         self.box = self.session.parcel_ids
