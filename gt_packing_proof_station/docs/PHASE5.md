@@ -191,6 +191,12 @@ view access alone grants no data access. Sessions started/verified, completed
 shipments by initiating owner, individual accepted/rejected scans, corrections,
 measurements and photo uploads retain their true actor/date. Superseded uploads
 and measurements remain upload/measurement activity, not current proof status.
+Verification activity uses immutable audit events, including verifications later
+reopened. The dashboard counts distinct sessions per actual verification actor
+and selected period. The event report counts recorded actions, so repeated
+verifications remain visible as separate events. Older sessions without Phase 4
+audit events can expose only their retained last-verification timestamp; earlier
+unrecorded history is not reconstructed.
 
 Use standard Odoo list exports and pivot exports. Native Allow Export permission
 is required separately; the addon does not grant it automatically. Export useful
