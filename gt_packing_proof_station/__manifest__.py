@@ -1,5 +1,7 @@
 {'name': 'Packing Proof Station',
+ 'summary': 'Verify packed products, parcel weights and photo evidence before delivery validation.',
  'author': 'Golok Technology',
+ 'support': 'patelyash.gokul@gmail.com',
  'version': '20.0.1.0.0',
  'price': 129.0,
  'currency': 'USD',
@@ -18,4 +20,4 @@
                                    'gt_packing_proof_station/static/src/dashboard.js',
                                    'gt_packing_proof_station/static/src/dashboard.xml',
                                    'gt_packing_proof_station/static/src/dashboard.scss']},
- 'live_test_url': 'mailto:patelyash.gokul@gmail.com?subject=Schedule%20Demo%20-%20Packing%20Proof%20Station&body=Module%3A%20gt_packing_proof_station'}
+ 'live_test_url': 'mailto:patelyash.gokul@gmail.com?subject=Schedule%20Demo%20-%20Packing%20Proof%20Station&body=Hello%20Golok%20Technology%2C%0A%0AI%20would%20like%20to%20schedule%20a%20demonstration%20of%20Packing%20Proof%20Station.%0A%0ACompany%3A%0ACountry%3A%0APreferred%20Demo%20Time%3A%0ABusiness%20Requirements%3A'}
