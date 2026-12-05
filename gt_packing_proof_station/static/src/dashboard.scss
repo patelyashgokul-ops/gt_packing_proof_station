@@ -9,6 +9,7 @@
     .pps_filters { display: flex; flex-wrap: wrap; gap: .8rem; label { flex: 1 1 145px; min-width: 0; } }
     .pps_kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
     .pps_kpi { text-align: start; color: inherit; overflow-wrap: anywhere; strong { display: block; font-size: 1.9rem; color: #2563eb; } small { font-size: .8rem; } details { margin-top: .4rem; font-size: .8rem; } }
+    .pps_kpi_action { text-align: start; width: 100%; color: inherit; background: transparent; border: 0; padding: 0; }
     .pps_columns, .pps_trends { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
     .pps_workflow, .pps_counts { display: flex; flex-wrap: wrap; gap: .5rem; strong { display: block; font-size: 1.3rem; } }
     .pps_workflow > button { flex: 1 1 130px; span, small { display: block; } }

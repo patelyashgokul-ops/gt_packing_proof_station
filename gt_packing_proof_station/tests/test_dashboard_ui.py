@@ -35,7 +35,7 @@ class TestDashboardUi(DashboardCase, HttpCase):
             const buttons=[...document.querySelectorAll('.pps_kpi')];
             const packing=buttons.find(b=>b.textContent.includes('In Packing'));
             if(!packing) throw new Error('Missing packing KPI');
-            packing.click();
+            packing.querySelector('button').click();
             await until(()=>document.querySelector('.o_list_view'));
             console.log('test successful');
         })();''', login=self.manager.login, timeout=90)
