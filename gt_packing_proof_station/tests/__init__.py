@@ -23,3 +23,4 @@ from . import test_dashboard_metrics, test_dashboard_security, test_reporting_ac
 from . import test_reporting_filters, test_operator_activity, test_reporting_exports
 from . import test_dashboard_performance, test_full_workflow
 from . import test_dashboard_ui
+from . import test_release_business
