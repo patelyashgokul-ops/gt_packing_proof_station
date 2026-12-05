@@ -39,7 +39,8 @@ class OperatorActivity(models.Model):
         parts = []
         for tag, table, session, actor, timestamp, kind, duration, condition in definitions:
             parts.append(f'''SELECT r.id::bigint * 16 + {tag} AS id, s.id AS session_id,
-                s.company_id, s.station_id, station.warehouse_id, picking.picking_type_id AS operation_id,
+                s.company_id, s.station_id, NULLIF(s.delivery_snapshot->>'warehouse', '')::integer AS warehouse_id,
+                NULLIF(s.delivery_snapshot->>'operation', '')::integer AS operation_id,
                 s.operator_id AS owner_id, {actor} AS actor_id, {timestamp} AS event_at,
                 {kind} AS event_kind, 1 AS event_count, {duration} AS elapsed_minutes
                 FROM {table} r JOIN gt_packing_session s ON s.id = {session}

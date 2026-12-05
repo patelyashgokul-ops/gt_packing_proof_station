@@ -56,3 +56,5 @@ wizard_shipment_amendment,Amendment wizard,gt.packing.amendment.wizard,group_man
 read_operator_activity,Manager operator activity,gt.packing.operator.activity,group_manager,r,
 company_operator_activity,Operator activity company,gt.packing.operator.activity,,crud,"[('company_id','in',company_ids)]"
 parent_operator_activity,Operator activity parent,gt.packing.operator.activity,,crud,"[('session_id','access','read')]"
+warehouse_operator_activity,Operator activity warehouse,gt.packing.operator.activity,,crud,"[('warehouse_id','access','read')]"
+warehouse_shipment_analytics,Shipment historical warehouse,gt.packing.shipment.snapshot,,crud,"[('warehouse_id','access','read')]"

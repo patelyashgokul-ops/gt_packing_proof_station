@@ -23,7 +23,8 @@ def elapsed_minutes(payload):
 class SnapshotAnalytics(models.Model):
     _inherit = 'gt.packing.shipment.snapshot'
 
-    warehouse_id = fields.Many2one(related='session_id.station_id.warehouse_id', store=True, index=True)
+    warehouse_id = fields.Many2one('stock.warehouse', compute='_analytics', store=True, index=True)
+    operation_id = fields.Many2one('stock.picking.type', compute='_analytics', store=True, index=True)
     station_id = fields.Many2one(related='session_id.station_id', store=True, index=True)
     operator_id = fields.Many2one(related='session_id.operator_id', store=True, index=True)
     elapsed_minutes = fields.Float(compute='_analytics', store=True, aggregator=None)
@@ -61,6 +62,9 @@ class SnapshotAnalytics(models.Model):
             record.elapsed_minutes = duration or 0
             record.verified_parcel_count = len(parcels)
             record.analytics_version = 1
+            original_scope = record.session_id.delivery_snapshot or {}
+            record.warehouse_id = original_scope.get('warehouse') or False
+            record.operation_id = original_scope.get('operation') or False
             # Include corrections/rejections in all revisions of this delivery.
             record.clean_shipment = int(record.picking_id.id not in bad_deliveries)
             record.required_categories = len(required) * len(parcels)
@@ -123,7 +127,8 @@ class Dashboard(models.AbstractModel):
             raise ValidationError(_('Choose a valid date range of at most 731 days.'))
         utc = lambda day: zone.localize(datetime.combine(day, time.min)).astimezone(pytz.UTC).replace(tzinfo=None)
         dates = (fields.Datetime.to_string(utc(start)), fields.Datetime.to_string(utc(end+timedelta(days=1))))
-        scope = [('company_id', 'in', companies.ids)]
+        authorized_warehouses = self.env['stock.warehouse'].search([('company_id', 'in', companies.ids)])
+        scope = [('company_id', 'in', companies.ids), ('station_id.warehouse_id', 'in', authorized_warehouses.ids)]
         for key, path in [('warehouse_id', 'station_id.warehouse_id'), ('station_id', 'station_id'),
                           ('operation_id', 'picking_id.picking_type_id'), ('operator_id', 'operator_id')]:
             if selected.get(key):
@@ -137,7 +142,7 @@ class Dashboard(models.AbstractModel):
         selected, companies, scope, dates, start, end = self._filters(values)
         options = lambda records: [{'id': r.id, 'name': r.display_name} for r in records]
         warehouses = self.env['stock.warehouse'].search([('company_id', 'in', companies.ids)])
-        station_domain = [('company_id', 'in', companies.ids)]
+        station_domain = [('company_id', 'in', companies.ids), ('warehouse_id', 'in', warehouses.ids)]
         if selected.get('warehouse_id'):
             station_domain.append(('warehouse_id', '=', selected['warehouse_id'].id))
         operators = self.env['gt.packing.session']._read_group([term for term in scope if term[0] != 'operator_id'], ['operator_id'], [])
@@ -194,7 +199,8 @@ class Dashboard(models.AbstractModel):
         dated = lambda field: [(field, '>=', dates[0]), (field, '<', dates[1])]
         live = scope + [('state', 'in', LIVE), ('picking_id.state', 'not in', ['done', 'cancel'])]
         current = children(live)
-        history = children(scope) + dated('completed_at')
+        historical_paths = {'station_id.warehouse_id': 'warehouse_id', 'picking_id.picking_type_id': 'operation_id'}
+        history = [(historical_paths.get(f, f), op, val) for f, op, val in scope] + dated('completed_at')
         kpis = []
         def card(key, label, model, domain, definition, historical=False, value=None, unit=''):
             if value is None and not unit:
@@ -204,6 +210,7 @@ class Dashboard(models.AbstractModel):
         # Pending means eligible enforced outgoing stock operations with no current session.
         policy_types = self.env['gt.packing.policy'].search([('company_id', 'in', companies.ids), ('delivery_enforcement', '=', True)]).operation_type_id.ids
         pending = [('company_id', 'in', companies.ids), ('picking_type_id', 'in', policy_types),
+                   ('picking_type_id.warehouse_id', 'in', self.env['stock.warehouse'].search([('company_id', 'in', companies.ids)]).ids),
                    ('state', 'not in', ['done', 'cancel']), ('location_id.usage', '=', 'internal'),
                    ('location_dest_id.usage', '=', 'customer'), ('packing_session_ids', 'not any', [('state', 'in', LIVE + ['completed'])])]
         for key, path in [('warehouse_id', 'picking_type_id.warehouse_id'), ('operation_id', 'picking_type_id')]:
@@ -281,26 +288,27 @@ class Dashboard(models.AbstractModel):
                  'completed_at': fields.Datetime.to_string(r.completed_at), 'picking_id': r.picking_id.id,
                  'session_id': r.session_id.id} for r in recent]
         performance = []
-        durations = {station.id: avg for station, avg in snapshots._read_group(
-            history + [('duration_valid', '=', True)], ['station_id'], ['elapsed_minutes:avg'])}
+        durations = {(warehouse.id, station.id): avg for warehouse, station, avg in snapshots._read_group(
+            history + [('duration_valid', '=', True)], ['warehouse_id', 'station_id'], ['elapsed_minutes:avg'])}
         by_station = {}
-        for station, count, parcel_count, duration, required, collected, clean_count, approved_count in snapshots._read_group(
-                history, ['station_id'], ['__count', 'verified_parcel_count:sum', 'elapsed_minutes:avg', 'required_categories:sum', 'collected_categories:sum', 'clean_shipment:sum', 'approved_exception_count:sum']):
-            by_station[station.id] = {'station': station.display_name, 'warehouse': station.warehouse_id.display_name,
-                'shipments': count, 'parcels': parcel_count, 'elapsed_minutes': durations.get(station.id),
+        for warehouse, station, count, parcel_count, duration, required, collected, clean_count, approved_count in snapshots._read_group(
+                history, ['warehouse_id', 'station_id'], ['__count', 'verified_parcel_count:sum', 'elapsed_minutes:avg', 'required_categories:sum', 'collected_categories:sum', 'clean_shipment:sum', 'approved_exception_count:sum']):
+            by_station[(warehouse.id, station.id)] = {'station': station.display_name, 'warehouse': warehouse.display_name,
+                'shipments': count, 'parcels': parcel_count, 'elapsed_minutes': durations.get((warehouse.id, station.id)),
                 'evidence': 100*collected/required if required else None, 'first_pass': 100*clean_count/count if count else None,
                 'approved_exceptions': approved_count, 'accepted_scans': 0, 'rejected_scans': 0, 'open_exceptions': 0,
                 'insufficient': count < 30, 'action': self._action(_('Completed shipments'), snapshots._name, history + [('station_id', '=', station.id)])}
-        def station_row(station):
-            return by_station.setdefault(station.id, {'station': station.display_name, 'warehouse': station.warehouse_id.display_name,
+        def station_row(warehouse, station):
+            return by_station.setdefault((warehouse.id, station.id), {'station': station.display_name, 'warehouse': warehouse.display_name,
                 'shipments': 0, 'parcels': 0, 'elapsed_minutes': None, 'evidence': None, 'first_pass': None,
                 'approved_exceptions': 0, 'accepted_scans': 0, 'rejected_scans': 0, 'open_exceptions': 0,
                 'insufficient': True, 'action': self._action(_('Completed shipments'), snapshots._name, history + [('station_id', '=', station.id)])})
-        for station, result, count in self.env['gt.packing.scan']._read_group(
-                children(scope) + dated('scanned_at') + [('event_type', '=', 'scan')], ['session_id.station_id', 'result'], ['__count']):
-            station_row(station)[result + '_scans'] = count
+        event_scope = [(historical_paths.get(f, 'owner_id' if f == 'operator_id' else f), op, val) for f, op, val in scope]
+        for warehouse, station, result, count in self.env['gt.packing.operator.activity']._read_group(
+                event_scope + dated('event_at') + [('event_kind', 'in', ['accepted', 'rejected'])], ['warehouse_id', 'station_id', 'event_kind'], ['event_count:sum']):
+            station_row(warehouse, station)[result + '_scans'] = count
         for station, count in exceptions._read_group(unresolved, ['session_id.station_id'], ['__count']):
-            station_row(station)['open_exceptions'] = count
+            station_row(station.warehouse_id, station)['open_exceptions'] = count
         performance = sorted(by_station.values(), key=lambda row: (row['warehouse'], row['station']))
         actions = []
         live_sessions = sessions.search(live)

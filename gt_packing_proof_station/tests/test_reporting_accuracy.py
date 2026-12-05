@@ -43,6 +43,15 @@ class TestReportingAccuracy(DashboardCase):
         self.scan('UNKNOWN2')
         self.assertEqual(sum(r['rejected'] for r in self.dashboard_data()['trend']['rows']), 2)
 
+    def test_historical_warehouse_is_captured(self):
+        self.verify()
+        snapshot = self.complete()
+        other = self.env['stock.warehouse'].create({'name': 'New station location', 'code': 'P5HIS', 'company_id': self.company.id})
+        self.station.write({'warehouse_id': other.id, 'operation_type_ids': [(6, 0, other.out_type_id.ids)]})
+        self.assertEqual(snapshot.warehouse_id, self.warehouse)
+        result = self.dashboard.get_dashboard({'company_id': self.company.id, 'warehouse_id': self.warehouse.id, 'period': 'today'})
+        self.assertEqual(next(k['value'] for k in result['kpis'] if k['key'] == 'completed'), 1)
+
 
 @tagged('post_install', '-at_install', 'phase5')
 class TestDashboardProof(ProofCase):

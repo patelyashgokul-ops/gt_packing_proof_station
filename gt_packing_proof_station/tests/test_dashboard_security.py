@@ -40,6 +40,16 @@ class TestDashboardSecurity(DashboardCase):
         finally:
             rule.unlink()
 
+    def test_hidden_warehouse_cannot_contribute_totals(self):
+        rule = self.env['ir.access'].create({'name': 'Phase5 hidden warehouse',
+            'model_id': self.env['ir.model']._get_id('stock.warehouse'), 'operation': 'r',
+            'domain': "[('id','!=',%s)]" % self.warehouse.id})
+        try:
+            self.assertEqual(self.metric('packing')['value'], 0)
+            self.assertFalse(self.dashboard.filter_options(self.filters)['stations'])
+        finally:
+            rule.unlink()
+
     def test_T56_no_dashboard_mutation(self):
         before = self.picking.state
         self.dashboard_data()
