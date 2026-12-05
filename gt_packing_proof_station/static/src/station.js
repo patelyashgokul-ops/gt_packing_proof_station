@@ -122,6 +122,13 @@ export class PackingStation extends Component {
             resolved: _t("Resolved"), approved: _t("Exception Approved"), rejected: _t("Rejected")};
         return labels[value] || value;
     }
+    exceptionLabel(value) {
+        return {unknown_barcode: _t("Unknown barcode"), wrong_product: _t("Wrong product"),
+            excess_quantity: _t("Excess quantity"), missing_quantity: _t("Missing quantity"),
+            lot_serial_mismatch: _t("Lot or serial mismatch"), missing_product_weight: _t("Missing product weight"),
+            weight_mismatch: _t("Weight mismatch"), missing_photo: _t("Missing required photograph"),
+            delivery_changed: _t("Delivery changed")}[value] || _t("Packing exception");
+    }
     statusClass(value) {
         if (["verified", "completed", "resolved"].includes(value)) { return "text-bg-success"; }
         if (["review", "under_review", "approved"].includes(value)) { return "text-bg-warning"; }
