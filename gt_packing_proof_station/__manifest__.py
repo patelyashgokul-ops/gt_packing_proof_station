@@ -9,6 +9,7 @@
  'category': 'Inventory/Inventory',
  'application': True,
  'installable': True,
+ 'images': ['static/description/banner.png'],
  'depends': ['stock', 'sale_stock', 'delivery', 'stock_delivery', 'mail', 'web'],
  'data': ['security/groups.xml',
           'security/ir.access.csv',
