@@ -5,6 +5,26 @@ from .dashboard_common import DashboardCase
 
 @tagged('post_install', '-at_install', 'phase5')
 class TestFullWorkflow(DashboardCase):
+    def test_approved_exception_historical_rate(self):
+        self.policy.with_user(self.manager).revise_requirements({'require_weight_check': True,
+            'allow_weight_exception_approval': True}, 'Require reviewed weight proof for historical analytic test')
+        state = self.session.with_user(self.manager).create_packing_revision('Apply revised policy with a fresh independent packing revision')
+        self.session = self.service.browse(state['id'])
+        self.session.parcel_action('create', reference='Approved variance parcel')
+        self.box = self.session.parcel_ids
+        self.scan()
+        self.scan()
+        self.session.review_items()
+        self.session.record_weight(self.box.id, 1)
+        exception = self.session.exception_ids.filtered(lambda e: e.exception_type == 'weight_mismatch' and e.state == 'open')
+        self.session.with_user(self.manager).exception_action(exception.id, 'approve',
+            'Independently counted contents; authorize this measured variance', exception.input_fingerprint)
+        self.session.complete_verification()
+        snapshot = self.complete()
+        self.assertEqual(self.metric('exception_rate')['value'], 100)
+        self.assertEqual(snapshot.weight_passed, 0)
+        self.assertEqual(snapshot.weight_exception, 1)
+
     def test_T57_T58_T60_completion_analytics_integrity(self):
         self.assertEqual(self.metric('packing')['value'], 1)
         self.verify()

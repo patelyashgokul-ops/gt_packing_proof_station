@@ -94,6 +94,14 @@ class TestDashboardProof(ProofCase):
         self.assertEqual(self.count('weight', 'exception'), 1)
         self.assertEqual(self.metric('weight'), 0)
 
+    def test_T29_missing_product_weight(self):
+        self.products[0].weight = 0
+        self.session.with_user(self.manager).refresh_product_weights('Test authorized refresh of unknown product weight')
+        self.measure(1)
+        self.assertEqual(self.box.current_weight_id.outcome, 'missing')
+        self.assertEqual(self.count('weight', 'missing_product_weight'), 1)
+        self.assertEqual(self.count('weight', 'passed'), 0)
+
     def test_T31_approved_omission_not_upload(self):
         self.configure(require_open_box_photo=True, allow_missing_photo_exception_approval=True)
         exception = self.exception('missing_photo')

@@ -79,6 +79,23 @@ class TestDashboardMetrics(DashboardCase):
         self.assertEqual(len(labels), len(set(labels)))
         self.assertTrue(any(r['label'] == 'Verified Shipments' and r['count'] == 1 for r in data['actions']))
 
+    def test_stale_snapshot_action(self):
+        self.move.quantity = 1
+        actions = self.dashboard_data()['actions']
+        self.assertTrue(any(r['label'] == 'Stale delivery snapshots' and r['count'] == 1 for r in actions))
+
+    def test_superseded_revision_does_not_hide_correction(self):
+        self.scan('WRONG-REVISION-BARCODE')
+        prior = self.session
+        state = prior.with_user(self.manager).create_packing_revision('Test preserve rejected attempt in earlier packing revision')
+        self.session = self.service.browse(state['id'])
+        self.session.parcel_action('create', reference='Current revision parcel')
+        self.box = self.session.parcel_ids
+        self.verify()
+        self.complete()
+        self.assertEqual(self.metric('completed')['value'], 1)
+        self.assertEqual(self.metric('accuracy')['value'], 0)
+
     def test_T48_no_image_payload(self):
         import json
         payload = json.dumps(self.dashboard_data())

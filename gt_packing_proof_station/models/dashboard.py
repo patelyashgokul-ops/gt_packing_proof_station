@@ -231,7 +231,7 @@ class Dashboard(models.AbstractModel):
         reviews = exceptions.search(current + [('state', '=', 'under_review')]).filtered('approval_eligible')
         card('approvals', _('Pending Manager Approvals'), exceptions._name, [('id', 'in', reviews.ids)], _('Current eligible exceptions explicitly submitted for manager review.'))
         parcels = self.env['gt.packing.parcel'].search(current + [('allocation_ids', 'any', [('quantity', '>', 0)])])
-        weight = {key: [] for key in ('passed', 'pending', 'mismatch', 'exception', 'missing', 'not_required', 'invalidated', 'measured', 'required', 'unmeasured')}
+        weight = {key: [] for key in ('passed', 'pending', 'mismatch', 'exception', 'missing', 'not_required', 'invalidated', 'measured', 'required', 'unmeasured', 'missing_product_weight')}
         photo = {key: [] for key in ('required', 'complete', 'missing', 'approved', *CATEGORIES)}
         required_count = collected_count = 0
         for parcel in parcels:
@@ -241,6 +241,8 @@ class Dashboard(models.AbstractModel):
             measurement = parcel.current_weight_id
             if policy.get('require_weight_check'):
                 weight['required'].append(parcel.id)
+                if any(a.quantity > 0 and (a.packing_line_id.weight_snapshot or {}).get('missing') for a in parcel.allocation_ids):
+                    weight['missing_product_weight'].append(parcel.id)
                 if not measurement or not measurement.measured_at:
                     weight['unmeasured'].append(parcel.id)
             if measurement and measurement.measured_at:
