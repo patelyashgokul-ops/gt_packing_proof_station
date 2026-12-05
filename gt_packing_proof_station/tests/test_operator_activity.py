@@ -25,3 +25,19 @@ class TestOperatorActivity(DashboardCase):
         row = next(r for r in self.dashboard_data()['operators'] if r['id'] == self.operator.id)
         self.assertEqual(row['verified'], 1)
 
+    def test_reopening_preserves_recorded_verification_activity(self):
+        self.verify()
+        self.session.with_user(self.manager).reopen_verification('Reopen for another independent contents review')
+        row = next(r for r in self.dashboard_data()['operators'] if r['id'] == self.operator.id)
+        self.assertEqual(row['verified'], 1)
+
+    def test_reverification_counts_distinct_sessions_per_actor(self):
+        self.verify()
+        self.session.with_user(self.manager).reopen_verification('Repeat final verification after an independent review')
+        self.verify()
+        row = next(r for r in self.dashboard_data()['operators'] if r['id'] == self.operator.id)
+        self.assertEqual(row['verified'], 1)
+        actions = self.env['gt.packing.operator.activity'].with_user(self.manager).search([
+            ('session_id', '=', self.session.id), ('event_kind', '=', 'verified')])
+        self.assertEqual(len(actions), 2)
+

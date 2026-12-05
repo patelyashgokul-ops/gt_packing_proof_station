@@ -28,13 +28,14 @@ class OperatorActivity(models.Model):
         # Static source identifiers only. ID reserves four bits for event source type.
         definitions = [
             (1, 'gt_packing_session', 'r.id', 'r.operator_id', 'r.started_at', "'started'", 'NULL::double precision', 'TRUE'),
-            (2, 'gt_packing_session', 'r.id', 'r.verified_by', 'r.verified_at', "'verified'", 'NULL::double precision', 'r.verified_at IS NOT NULL'),
+            (2, 'gt_packing_session', 'r.id', 'r.verified_by', 'r.verified_at', "'verified'", 'NULL::double precision', "r.verified_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM gt_packing_audit_event recorded WHERE recorded.session_id = r.id AND recorded.event_type = 'session_verified')"),
             (3, 'gt_packing_shipment_snapshot', 'r.session_id', 's.operator_id', 'r.completed_at', "'completed'", 'CASE WHEN r.duration_valid THEN r.elapsed_minutes ELSE NULL END', 'TRUE'),
             (4, 'gt_packing_scan', 'r.session_id', 'r.operator_id', 'r.scanned_at', "CASE WHEN r.event_type = 'reversal' THEN 'correction' ELSE r.result END", 'NULL::double precision', 'TRUE'),
             (5, 'gt_packing_weight', 'r.session_id', 'r.measured_by', 'r.measured_at', "'measurement'", 'NULL::double precision', 'r.measured_at IS NOT NULL'),
             (6, 'gt_packing_evidence', 'r.session_id', 'r.uploaded_by', 'r.uploaded_at', "'photo'", 'NULL::double precision', 'TRUE'),
             (7, 'gt_packing_weight', 'r.session_id', 'r.measured_by', 'r.measured_at', "'correction'", 'NULL::double precision', "r.correction_reason IS NOT NULL AND r.measured_at IS NOT NULL AND EXISTS (SELECT 1 FROM gt_packing_weight previous WHERE previous.id = r.superseded_id AND previous.measured_at IS NOT NULL)"),
             (8, 'gt_packing_evidence', 'r.session_id', 'r.uploaded_by', 'r.uploaded_at', "'correction'", 'NULL::double precision', 'r.superseded_id IS NOT NULL'),
+            (9, 'gt_packing_audit_event', 'r.session_id', 'r.actor_id', 'r.event_timestamp', "'verified'", 'NULL::double precision', "r.event_type = 'session_verified'"),
         ]
         parts = []
         for tag, table, session, actor, timestamp, kind, duration, condition in definitions:

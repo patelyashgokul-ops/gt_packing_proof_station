@@ -51,6 +51,7 @@ class TestReportingAccuracy(DashboardCase):
         self.assertEqual(snapshot.warehouse_id, self.warehouse)
         result = self.dashboard.get_dashboard({'company_id': self.company.id, 'warehouse_id': self.warehouse.id, 'period': 'today'})
         self.assertEqual(next(k['value'] for k in result['kpis'] if k['key'] == 'completed'), 1)
+        self.assertEqual(sum(row['parcels'] for row in result['trend']['rows']), 1)
 
 
 @tagged('post_install', '-at_install', 'phase5')

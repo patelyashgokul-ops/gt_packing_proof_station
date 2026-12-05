@@ -367,9 +367,15 @@ class Dashboard(models.AbstractModel):
         while day <= end:
             buckets[str(day)] = {'date': str(day), 'shipments': 0, 'parcels': 0, 'rejected': 0, 'approved': 0}
             day += timedelta(days=7 if interval == 'week' else 1)
+        # Use captured event scope, so a later station reconfiguration cannot move
+        # an older final verification into a different warehouse.
+        verified_scope = self._event_scope(scope) + [('event_kind', '=', 'verified'),
+            ('session_id.state', 'in', ['verified', 'completed']),
+            ('session_id.verified_at', '>=', dates[0]), ('session_id.verified_at', '<', dates[1])]
+        verified_ids = [session.id for session, in self.env['gt.packing.operator.activity']._read_group(verified_scope, ['session_id'], [])]
         for model, timestamp, domain, measures, names in [
             ('gt.packing.shipment.snapshot', 'completed_at', history, ['__count'], ['shipments']),
-            ('gt.packing.parcel', 'session_id.verified_at', [('session_id.'+f, op, v) for f, op, v in scope] + [('session_id.state', 'in', ['verified', 'completed']), ('allocation_ids', 'any', [('quantity', '>', 0)])], ['__count'], ['parcels']),
+            ('gt.packing.parcel', 'session_id.verified_at', [('session_id', 'in', verified_ids), ('allocation_ids', 'any', [('quantity', '>', 0)])], ['__count'], ['parcels']),
             ('gt.packing.scan', 'scanned_at', [('session_id.'+f, op, v) for f, op, v in scope] + [('result', '=', 'rejected')], ['__count'], ['rejected']),
             ('gt.packing.exception', 'approved_at', [('session_id.'+f, op, v) for f, op, v in scope] + [('approved_at', '!=', False)], ['__count'], ['approved'])]:
             domain = domain + [(timestamp, '>=', dates[0]), (timestamp, '<', dates[1])]
@@ -380,10 +386,13 @@ class Dashboard(models.AbstractModel):
                         buckets[key][name] = value
         return {'interval': interval, 'rows': list(buckets.values())}
 
+    def _event_scope(self, scope):
+        paths = {'station_id.warehouse_id': 'warehouse_id', 'picking_id.picking_type_id': 'operation_id', 'operator_id': 'owner_id'}
+        return [(paths.get(f, f), op, val) for f, op, val in scope]
+
     def _operators(self, scope, history, dates):
         rows = {}
-        paths = {'station_id.warehouse_id': 'warehouse_id', 'picking_id.picking_type_id': 'operation_id', 'operator_id': 'owner_id'}
-        domain = [(paths.get(f, f), op, val) for f, op, val in scope] + [('event_at', '>=', dates[0]), ('event_at', '<', dates[1])]
+        domain = self._event_scope(scope) + [('event_at', '>=', dates[0]), ('event_at', '<', dates[1])]
         report = self.env['gt.packing.operator.activity']
         names = {'correction': 'corrections', 'measurement': 'measurements', 'photo': 'photos'}
         for operator, kind, count, elapsed in report._read_group(domain, ['actor_id', 'event_kind'], ['event_count:sum', 'elapsed_minutes:avg']):
@@ -393,4 +402,9 @@ class Dashboard(models.AbstractModel):
                 row['action'] = self._action(_('Operator recorded activity'), report._name, domain + [('actor_id', '=', operator.id)])
                 if kind == 'completed':
                     row['elapsed_minutes'] = elapsed if elapsed is not False else None
+        # Verification audit rows are actual actions; the dashboard's requested
+        # "sessions verified" column counts distinct sessions per actor/period.
+        for operator, count in report._read_group(domain + [('event_kind', '=', 'verified')], ['actor_id'], ['session_id:count_distinct']):
+            if operator:
+                rows[operator.id]['verified'] = count
         return sorted(rows.values(), key=lambda row: row['name'])[:100]
