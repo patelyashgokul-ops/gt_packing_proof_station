@@ -212,7 +212,9 @@ class Dashboard(models.AbstractModel):
         pending = [('company_id', 'in', companies.ids), ('picking_type_id', 'in', policy_types),
                    ('picking_type_id.warehouse_id', 'in', self.env['stock.warehouse'].search([('company_id', 'in', companies.ids)]).ids),
                    ('state', 'not in', ['done', 'cancel']), ('location_id.usage', '=', 'internal'),
-                   ('location_dest_id.usage', '=', 'customer'), ('packing_session_ids', 'not any', [('state', 'in', LIVE + ['completed'])])]
+                   ('location_dest_id.usage', '=', 'customer'),
+                   ('move_ids', 'any', [('state', 'not in', ['done', 'cancel']), ('product_uom_qty', '>', 0)]),
+                   ('packing_session_ids', 'not any', [('state', 'in', LIVE + ['completed'])])]
         for key, path in [('warehouse_id', 'picking_type_id.warehouse_id'), ('operation_id', 'picking_type_id')]:
             if selected.get(key):
                 pending.append((path, '=', selected[key].id))
