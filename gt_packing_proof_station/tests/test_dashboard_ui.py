@@ -4,6 +4,11 @@ from .dashboard_common import DashboardCase
 
 @tagged('post_install', '-at_install', 'phase5_browser')
 class TestDashboardUi(DashboardCase, HttpCase):
+    def setUp(self):
+        super().setUp()
+        self.packing_record = self.session
+        self.session = None  # HttpCase owns this attribute for its authenticated HTTP session.
+
     _wait = '''
         async function until(fn) {
             for (let i=0;i<1000;i++) { if (fn()) return; await new Promise(r=>setTimeout(r,20)); }
