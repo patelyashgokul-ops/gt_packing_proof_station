@@ -288,7 +288,7 @@ class Dashboard(models.AbstractModel):
                      for category, state, count in exceptions._read_group(current, ['exception_type', 'state'], ['__count'])]
         recent = snapshots.search(history, order='completed_at desc, id desc', limit=10)
         rows = [{'id': r.id, 'delivery': r.delivery_reference, 'customer': r.customer_snapshot,
-                 'parcels': r.parcel_count, 'operator': r.packing_operator_snapshot,
+                 'parcels': r.verified_parcel_count, 'operator': r.packing_operator_snapshot,
                  'outcome': _('Exception Approved') if r.approved_exception_count else _('Verified'),
                  'exceptions': r.approved_exception_count, 'tracking': r.tracking_snapshot,
                  'completed_at': fields.Datetime.to_string(r.completed_at), 'picking_id': r.picking_id.id,

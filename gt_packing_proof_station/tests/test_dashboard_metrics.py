@@ -34,6 +34,7 @@ class TestDashboardMetrics(DashboardCase):
         self.assertEqual(self.metric('completed')['value'], 1)
         self.assert_drilldown('completed')
         self.assertEqual(snapshot.parcel_count, 2)
+        self.assertEqual(self.dashboard_data()['recent'][0]['parcels'], 1)
 
     def test_T07_open_exceptions(self):
         self.session.review_items()
