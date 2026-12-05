@@ -496,7 +496,7 @@
       <p>Secured Packing Proof records. Use Packing Station for supported operational actions.</p>
     </field>
   </record>
-  <menuitem id="menu_root" name="Packing Proof" groups="gt_packing_proof_station.group_operator"/>
+  <menuitem id="menu_root" name="Packing Proof" web_icon="gt_packing_proof_station,static/description/icon.png" groups="gt_packing_proof_station.group_operator"/>
   <menuitem id="menu_config" name="Configuration" parent="menu_root" groups="gt_packing_proof_station.group_manager"/>
   <menuitem id="menu_station" name="Station Records" parent="menu_config" action="action_station" groups="gt_packing_proof_station.group_manager"/>
   <menuitem id="menu_policy" name="Policy Records" parent="menu_config" action="action_policy" groups="gt_packing_proof_station.group_manager"/>
