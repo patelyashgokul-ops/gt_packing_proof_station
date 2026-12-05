@@ -161,6 +161,8 @@ Station rows use completion dates for shipment outcomes and their denominators,
 scan dates for scan activity, and live scope for open exceptions. Fewer than 30
 completed shipments is labelled insufficient activity. Rows are alphabetical,
 not ranked by small-sample rates. The dashboard shows at most 100 station rows;
+First-pass verification additionally excludes all shipments containing approved
+exceptions; an approved exception is never a genuine first-pass check.
 full history is available in Reporting. Operator events distinguish the actual
 actor from session ownership. Approvals are not credited to packing operators.
 The report is not a complete employee productivity assessment.

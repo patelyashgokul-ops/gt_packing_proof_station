@@ -24,6 +24,7 @@ class TestFullWorkflow(DashboardCase):
         self.assertEqual(self.metric('exception_rate')['value'], 100)
         self.assertEqual(snapshot.weight_passed, 0)
         self.assertEqual(snapshot.weight_exception, 1)
+        self.assertEqual(self.dashboard_data()['performance'][0]['first_pass'], 0)
 
     def test_T57_T58_T60_completion_analytics_integrity(self):
         self.assertEqual(self.metric('packing')['value'], 1)

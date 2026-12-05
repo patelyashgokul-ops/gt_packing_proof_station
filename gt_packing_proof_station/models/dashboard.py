@@ -30,6 +30,7 @@ class SnapshotAnalytics(models.Model):
     elapsed_minutes = fields.Float(compute='_analytics', store=True, aggregator=None)
     duration_valid = fields.Boolean(compute='_analytics', store=True)
     clean_shipment = fields.Integer(compute='_analytics', store=True)
+    first_pass_shipment = fields.Integer(compute='_analytics', store=True)
     required_categories = fields.Integer(compute='_analytics', store=True)
     collected_categories = fields.Integer(compute='_analytics', store=True)
     weight_required = fields.Integer(compute='_analytics', store=True)
@@ -67,6 +68,7 @@ class SnapshotAnalytics(models.Model):
             record.operation_id = original_scope.get('operation') or False
             # Include corrections/rejections in all revisions of this delivery.
             record.clean_shipment = int(record.picking_id.id not in bad_deliveries)
+            record.first_pass_shipment = int(bool(record.clean_shipment) and not record.approved_exception_count)
             record.required_categories = len(required) * len(parcels)
             record.collected_categories = len(collected)
             weights = [p for p in payload.get('parcels', []) if p['id'] in parcels and policy.get('require_weight_check')]
@@ -296,7 +298,7 @@ class Dashboard(models.AbstractModel):
             history + [('duration_valid', '=', True)], ['warehouse_id', 'station_id'], ['elapsed_minutes:avg'])}
         by_station = {}
         for warehouse, station, count, parcel_count, duration, required, collected, clean_count, approved_count in snapshots._read_group(
-                history, ['warehouse_id', 'station_id'], ['__count', 'verified_parcel_count:sum', 'elapsed_minutes:avg', 'required_categories:sum', 'collected_categories:sum', 'clean_shipment:sum', 'approved_exception_count:sum']):
+                history, ['warehouse_id', 'station_id'], ['__count', 'verified_parcel_count:sum', 'elapsed_minutes:avg', 'required_categories:sum', 'collected_categories:sum', 'first_pass_shipment:sum', 'approved_exception_count:sum']):
             by_station[(warehouse.id, station.id)] = {'station': station.display_name, 'warehouse': warehouse.display_name,
                 'shipments': count, 'parcels': parcel_count, 'elapsed_minutes': durations.get((warehouse.id, station.id)),
                 'evidence': 100*collected/required if required else None, 'first_pass': 100*clean_count/count if count else None,
