@@ -34,6 +34,7 @@ class TestOperatorActivity(DashboardCase):
     def test_reverification_counts_distinct_sessions_per_actor(self):
         self.verify()
         self.session.with_user(self.manager).reopen_verification('Repeat final verification after an independent review')
+        self.session.resume_packing()
         self.verify()
         row = next(r for r in self.dashboard_data()['operators'] if r['id'] == self.operator.id)
         self.assertEqual(row['verified'], 1)
